@@ -1,6 +1,11 @@
 [workspace]
 resolver = "2"
-members = ["crates/shared-models", "crates/spatial-core", "crates/asset-optimizer"]
+members = [
+    "crates/shared-models",
+    "crates/spatial-core",
+    "crates/asset-optimizer",
+    "apps/api-server",
+]
 
 [workspace.package]
 edition = "2021"
@@ -25,3 +30,6 @@ tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
 thiserror = "2"
 uuid = { version = "1", features = ["v4", "serde"] }
 chrono = { version = "0.4", features = ["serde"] }
+bytes = "1"
+http-body-util = "0.1"
+tower = { version = "0.5", features = ["util"] }
