@@ -24,8 +24,7 @@ venv/
 
 # Local secrets & agent configs
 .env
-.env.local
-.env.*.local
+.env.*
 !.env.example
 .agents/mcp_config.json
 
