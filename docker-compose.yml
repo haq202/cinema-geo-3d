@@ -1,0 +1,213 @@
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  postgres:
+    image: postgis/postgis:16-3.4
+    restart: unless-stopped
+    shm_size: 256m
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER is required}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+      POSTGRES_DB: ${POSTGRES_DB:?POSTGRES_DB is required}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    networks:
+      - cinema_data
+    logging: *default-logging
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    command:
+      - redis-server
+      - --appendonly
+      - "yes"
+      - --save
+      - "60"
+      - "1"
+      - --maxmemory
+      - 256mb
+      - --maxmemory-policy
+      - noeviction
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+    networks:
+      - cinema_data
+    logging: *default-logging
+
+  minio:
+    image: minio/minio
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    command: ["server", "/data", "--address", ":9000"]
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?MINIO_ROOT_USER is required}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?MINIO_ROOT_PASSWORD is required}
+    volumes:
+      - minio_data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:9000/minio/health/live"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - cinema_data
+    logging: *default-logging
+
+  minio-init:
+    image: minio/mc
+    restart: "no"
+    security_opt:
+      - no-new-privileges:true
+    depends_on:
+      minio:
+        condition: service_healthy
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?MINIO_ROOT_USER is required}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?MINIO_ROOT_PASSWORD is required}
+      S3_BUCKET: ${S3_BUCKET:?S3_BUCKET is required}
+      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:?S3_ACCESS_KEY_ID is required}
+      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:?S3_SECRET_ACCESS_KEY is required}
+    entrypoint:
+      - /bin/sh
+      - -eu
+      - -c
+      - |
+        if ! printf '%s' "$$S3_BUCKET" | grep -Eq '^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$$'; then
+          echo "Invalid S3_BUCKET name" >&2
+          exit 1
+        fi
+        mc alias set local http://minio:9000 "$$MINIO_ROOT_USER" "$$MINIO_ROOT_PASSWORD"
+        mc mb --ignore-existing "local/$$S3_BUCKET"
+        # Strict public read-only object policy: s3:GetObject ONLY (no s3:ListBucket)
+        cat <<EOF > /tmp/public-read-policy.json
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Sid": "PublicReadOnlyObjects",
+              "Effect": "Allow",
+              "Principal": {"AWS": ["*"]},
+              "Action": ["s3:GetObject"],
+              "Resource": ["arn:aws:s3:::$$S3_BUCKET/*"]
+            }
+          ]
+        }
+        EOF
+        mc anonymous set-json /tmp/public-read-policy.json "local/$$S3_BUCKET"
+        # Least-privilege bucket-scoped policy for api-server and recon-worker
+        cat <<EOF > /tmp/app-rw-policy.json
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Sid": "AppBucketReadWrite",
+              "Effect": "Allow",
+              "Action": [
+                "s3:GetObject",
+                "s3:PutObject",
+                "s3:DeleteObject",
+                "s3:AbortMultipartUpload",
+                "s3:ListMultipartUploadParts",
+                "s3:ListBucket",
+                "s3:ListBucketMultipartUploads"
+              ],
+              "Resource": [
+                "arn:aws:s3:::$$S3_BUCKET",
+                "arn:aws:s3:::$$S3_BUCKET/*"
+              ]
+            }
+          ]
+        }
+        EOF
+        if ! mc admin policy info local cinema-app-rw >/dev/null 2>&1; then
+          mc admin policy create local cinema-app-rw /tmp/app-rw-policy.json
+        fi
+        if [ "$$S3_ACCESS_KEY_ID" != "$$MINIO_ROOT_USER" ]; then
+          mc admin user add local "$$S3_ACCESS_KEY_ID" "$$S3_SECRET_ACCESS_KEY"
+          if ! mc admin policy entities local --user "$$S3_ACCESS_KEY_ID" 2>/dev/null | grep -q "cinema-app-rw"; then
+            mc admin policy attach local cinema-app-rw --user "$$S3_ACCESS_KEY_ID"
+          fi
+        fi
+        rm -f /tmp/public-read-policy.json /tmp/app-rw-policy.json
+    networks:
+      - cinema_data
+    logging: *default-logging
+
+  gateway:
+    image: nginx:alpine
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    # No host port mapping: all external ingress enters via cloudflared Quick Tunnel
+    expose:
+      - "80"
+    volumes:
+      - ./infra/nginx:/etc/nginx:ro
+    depends_on:
+      minio:
+        condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:80/healthz"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+    networks:
+      - cinema_data
+      - cinema_edge
+    logging: *default-logging
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    command: ["tunnel", "--no-autoupdate", "--url", "http://gateway:80"]
+    depends_on:
+      gateway:
+        condition: service_healthy
+    networks:
+      - cinema_edge
+      - cinema_egress
+    logging: *default-logging
+
+networks:
+  cinema_data:
+    driver: bridge
+    internal: true
+  cinema_edge:
+    driver: bridge
+    internal: true
+  cinema_egress:
+    driver: bridge
+
+volumes:
+  postgres_data:
+  redis_data:
+  minio_data:
