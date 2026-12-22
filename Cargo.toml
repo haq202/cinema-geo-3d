@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/shared-models"]
+members = ["crates/shared-models", "crates/spatial-core"]
 
 [workspace.package]
 edition = "2021"
@@ -10,6 +10,7 @@ authors = ["cinema-geo-3d contributors"]
 
 [workspace.dependencies]
 shared-models = { path = "crates/shared-models" }
+spatial-core = { path = "crates/spatial-core" }
 axum = { version = "0.7", features = ["multipart"] }
 tokio = { version = "1", features = ["full"] }
 sqlx = { version = "0.8", features = ["runtime-tokio", "tls-rustls", "postgres", "uuid", "json", "migrate", "chrono"] }
