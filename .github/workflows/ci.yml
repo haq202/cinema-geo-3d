@@ -31,11 +31,20 @@ jobs:
         if: steps.check_rust.outputs.exists == 'true'
         uses: Swatinem/rust-cache@v2
 
-      - name: Format, Clippy & Test
+      - name: Validate Manifest, Format, Clippy & Test
         if: steps.check_rust.outputs.exists == 'true'
         env:
           SQLX_OFFLINE: true
         run: |
+          cargo metadata --no-deps --format-version 1 > /dev/null
+          if [ -f rustfmt.toml ]; then
+            rustfmt --config-path rustfmt.toml < /dev/null > /dev/null
+          fi
+          MEMBER_COUNT=$(cargo metadata --no-deps --format-version 1 | jq '.workspace_members | length')
+          if [ "$MEMBER_COUNT" -eq 0 ]; then
+            echo "Rust virtual workspace has 0 member crates; manifest and rustfmt.toml validated."
+            exit 0
+          fi
           cargo fmt --all -- --check
           cargo clippy --workspace --all-targets -- -D warnings
           cargo test --workspace
