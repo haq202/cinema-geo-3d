@@ -9,6 +9,8 @@ services:
     image: postgis/postgis:16-3.4
     restart: unless-stopped
     shm_size: 256m
+    mem_limit: 1g
+    cpus: "1.0"
     security_opt:
       - no-new-privileges:true
     environment:
@@ -24,40 +26,41 @@ services:
       retries: 5
       start_period: 15s
     networks:
-      - cinema_data
+      - cinema_db
     logging: *default-logging
 
   redis:
     image: redis:7-alpine
     restart: unless-stopped
+    mem_limit: 384m
+    cpus: "0.5"
     security_opt:
       - no-new-privileges:true
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD is required}
+      REDISCLI_AUTH: ${REDIS_PASSWORD:?REDIS_PASSWORD is required}
     command:
-      - redis-server
-      - --appendonly
-      - "yes"
-      - --save
-      - "60"
-      - "1"
-      - --maxmemory
-      - 256mb
-      - --maxmemory-policy
-      - noeviction
+      - /bin/sh
+      - -eu
+      - -c
+      - exec redis-server --appendonly yes --save 60 1 --maxmemory 256mb --maxmemory-policy noeviction --requirepass "$$REDIS_PASSWORD"
     volumes:
       - redis_data:/data
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ["CMD-SHELL", "[ \"$$(redis-cli --no-auth-warning ping)\" = \"PONG\" ]"]
       interval: 10s
       timeout: 5s
       retries: 5
       start_period: 5s
     networks:
-      - cinema_data
+      - cinema_db
     logging: *default-logging
 
   minio:
-    image: minio/minio
+    image: minio/minio:RELEASE.2025-04-22T22-12-26Z
     restart: unless-stopped
+    mem_limit: 1g
+    cpus: "1.0"
     security_opt:
       - no-new-privileges:true
     command: ["server", "/data", "--address", ":9000"]
@@ -67,18 +70,20 @@ services:
     volumes:
       - minio_data:/data
     healthcheck:
-      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:9000/minio/health/live"]
+      test: ["CMD", "mc", "ready", "local"]
       interval: 10s
       timeout: 5s
       retries: 5
       start_period: 10s
     networks:
-      - cinema_data
+      - cinema_storage
     logging: *default-logging
 
   minio-init:
-    image: minio/mc
+    image: minio/mc:RELEASE.2025-04-16T18-13-26Z
     restart: "no"
+    mem_limit: 128m
+    cpus: "0.25"
     security_opt:
       - no-new-privileges:true
     depends_on:
@@ -99,9 +104,13 @@ services:
           echo "Invalid S3_BUCKET name" >&2
           exit 1
         fi
+        if [ "$$S3_ACCESS_KEY_ID" = "$$MINIO_ROOT_USER" ]; then
+          echo "Refusing to run application with MINIO_ROOT_USER; set a dedicated S3_ACCESS_KEY_ID" >&2
+          exit 1
+        fi
         mc alias set local http://minio:9000 "$$MINIO_ROOT_USER" "$$MINIO_ROOT_PASSWORD"
         mc mb --ignore-existing "local/$$S3_BUCKET"
-        # Strict public read-only object policy: s3:GetObject ONLY (no s3:ListBucket)
+        # Strict public read-only policy scoped to public/* prefix only: s3:GetObject ONLY (no s3:ListBucket)
         cat <<EOF > /tmp/public-read-policy.json
         {
           "Version": "2012-10-17",
@@ -111,7 +120,7 @@ services:
               "Effect": "Allow",
               "Principal": {"AWS": ["*"]},
               "Action": ["s3:GetObject"],
-              "Resource": ["arn:aws:s3:::$$S3_BUCKET/*"]
+              "Resource": ["arn:aws:s3:::$$S3_BUCKET/public/*"]
             }
           ]
         }
@@ -145,20 +154,22 @@ services:
         if ! mc admin policy info local cinema-app-rw >/dev/null 2>&1; then
           mc admin policy create local cinema-app-rw /tmp/app-rw-policy.json
         fi
-        if [ "$$S3_ACCESS_KEY_ID" != "$$MINIO_ROOT_USER" ]; then
+        if ! mc admin user info local "$$S3_ACCESS_KEY_ID" >/dev/null 2>&1; then
           mc admin user add local "$$S3_ACCESS_KEY_ID" "$$S3_SECRET_ACCESS_KEY"
-          if ! mc admin policy entities local --user "$$S3_ACCESS_KEY_ID" 2>/dev/null | grep -q "cinema-app-rw"; then
-            mc admin policy attach local cinema-app-rw --user "$$S3_ACCESS_KEY_ID"
-          fi
+        fi
+        if ! mc admin policy entities local --user "$$S3_ACCESS_KEY_ID" 2>/dev/null | grep -q "cinema-app-rw"; then
+          mc admin policy attach local cinema-app-rw --user "$$S3_ACCESS_KEY_ID"
         fi
         rm -f /tmp/public-read-policy.json /tmp/app-rw-policy.json
     networks:
-      - cinema_data
+      - cinema_storage
     logging: *default-logging
 
   gateway:
     image: nginx:alpine
     restart: unless-stopped
+    mem_limit: 256m
+    cpus: "0.5"
     security_opt:
       - no-new-privileges:true
     # No host port mapping: all external ingress enters via cloudflared Quick Tunnel
@@ -178,7 +189,7 @@ services:
       retries: 5
       start_period: 5s
     networks:
-      - cinema_data
+      - cinema_storage
       - cinema_edge
     logging: *default-logging
 
@@ -186,6 +197,11 @@ services:
     image: cloudflare/cloudflared:latest
     restart: unless-stopped
     read_only: true
+    mem_limit: 128m
+    cpus: "0.25"
+    tmpfs:
+      - /tmp:noexec,nosuid,size=16m
+      - /run:noexec,nosuid,size=8m
     security_opt:
       - no-new-privileges:true
     command: ["tunnel", "--no-autoupdate", "--url", "http://gateway:80"]
@@ -198,7 +214,10 @@ services:
     logging: *default-logging
 
 networks:
-  cinema_data:
+  cinema_db:
+    driver: bridge
+    internal: true
+  cinema_storage:
     driver: bridge
     internal: true
   cinema_edge:
