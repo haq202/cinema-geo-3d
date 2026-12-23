@@ -42,6 +42,11 @@ parse_args() {
         ;;
     esac
   done
+
+  if [[ ! "$TIMEOUT_SECS" =~ ^[1-9][0-9]*$ ]]; then
+    log_err "Invalid --timeout '${TIMEOUT_SECS}': must be a positive integer"
+    return 1
+  fi
 }
 
 # Strict anti-SSRF / anti-injection Quick Tunnel URL validator.

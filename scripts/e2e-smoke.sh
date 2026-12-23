@@ -64,6 +64,15 @@ parse_args() {
         ;;
     esac
   done
+
+  if [[ ! "$BUCKET" =~ ^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$ ]]; then
+    log_err "Invalid --bucket '${BUCKET}': must match ^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$"
+    return 1
+  fi
+  if [[ ! "$TIMEOUT_SECS" =~ ^[1-9][0-9]*$ ]]; then
+    log_err "Invalid --timeout '${TIMEOUT_SECS}': must be a positive integer"
+    return 1
+  fi
 }
 
 # Validates that a file is a valid GLB v2 binary:
@@ -150,7 +159,7 @@ maybe_exec_in_docker_network() {
     return 1
   fi
   # If gateway resolves directly (we are already inside the Docker network), run locally.
-  if curl -fsS --max-time 2 "${DEFAULT_BASE_URL}/healthz" >/dev/null 2>&1; then
+  if curl -fsS --connect-timeout 2 --max-time 2 "${DEFAULT_BASE_URL}/healthz" >/dev/null 2>&1; then
     BASE_URL="$DEFAULT_BASE_URL"
     return 1
   fi
@@ -168,8 +177,8 @@ maybe_exec_in_docker_network() {
   docker run --rm \
     --network "$edge_net" \
     -v "${SCRIPT_DIR}:/scripts:ro" \
-    alpine:3.20 \
-    sh -c "apk add --no-cache bash curl python3 >/dev/null && /scripts/e2e-smoke.sh --base-url '${DEFAULT_BASE_URL}' --bucket '${BUCKET}' --timeout '${TIMEOUT_SECS}'"
+    buildpack-deps:bookworm-curl \
+    /scripts/e2e-smoke.sh --base-url "$DEFAULT_BASE_URL" --bucket "$BUCKET" --timeout "$TIMEOUT_SECS"
   exit $?
 }
 
@@ -180,11 +189,11 @@ verify_glb_download() {
   local glb_file="${TMP_DIR}/${label}.glb"
 
   local status
-  status="$(curl -sS -D "$hdr_file" -o "$glb_file" -w '%{http_code}' "${BASE_URL}${url_path}")"
+  status="$(curl -sS --connect-timeout 10 --max-time 30 -D "$hdr_file" -o "$glb_file" -w '%{http_code}' "${BASE_URL}${url_path}")"
   assert_http_status "200" "$status" "GET ${url_path}"
 
   local content_type
-  content_type="$(grep -i '^content-type:' "$hdr_file" | head -n 1 | tr -d '\r' | tr '[:upper:]' '[:lower:]')"
+  content_type="$(grep -i '^content-type:' "$hdr_file" | head -n 1 | tr -d '\r' | tr '[:upper:]' '[:lower:]' || true)"
   if [[ "$content_type" != *"model/gltf-binary"* ]]; then
     log_err "GET ${url_path}: expected Content-Type model/gltf-binary, got '${content_type}'"
     return 1
@@ -206,7 +215,7 @@ run_security_checks() {
   # 1. Disallowed CORS preflight must return 403 without wildcard Access-Control-Allow-Origin
   local cors_hdr="${TMP_DIR}/cors.headers"
   local cors_status
-  cors_status="$(curl -sS -D "$cors_hdr" -o /dev/null -w '%{http_code}' \
+  cors_status="$(curl -sS --connect-timeout 10 --max-time 30 -D "$cors_hdr" -o /dev/null -w '%{http_code}' \
     -X OPTIONS \
     -H "Origin: https://evil.example.com" \
     -H "Access-Control-Request-Method: POST" \
@@ -224,7 +233,7 @@ run_security_checks() {
 
   # 2. Private staging prefix and bare bucket listing must be blocked (403/404)
   local staging_status
-  staging_status="$(curl -sS -o /dev/null -w '%{http_code}' "${BASE_URL}/storage/${BUCKET}/staging/probe")"
+  staging_status="$(curl -sS --connect-timeout 10 --max-time 30 -o /dev/null -w '%{http_code}' "${BASE_URL}/storage/${BUCKET}/staging/probe")"
   if [[ "$staging_status" != "403" && "$staging_status" != "404" ]]; then
     log_err "GET /storage/${BUCKET}/staging/probe: expected 403 or 404, got $staging_status"
     return 1
@@ -232,7 +241,7 @@ run_security_checks() {
   log_info "GET /storage/${BUCKET}/staging/probe: HTTP $staging_status (blocked)"
 
   local bucket_list_status
-  bucket_list_status="$(curl -sS -o /dev/null -w '%{http_code}' "${BASE_URL}/storage/${BUCKET}/")"
+  bucket_list_status="$(curl -sS --connect-timeout 10 --max-time 30 -o /dev/null -w '%{http_code}' "${BASE_URL}/storage/${BUCKET}/")"
   if [[ "$bucket_list_status" != "403" && "$bucket_list_status" != "404" ]]; then
     log_err "GET /storage/${BUCKET}/: expected 403 or 404, got $bucket_list_status"
     return 1
@@ -248,7 +257,7 @@ run_security_checks() {
   } > "$big_json"
 
   local big_status
-  big_status="$(curl -sS -o /dev/null -w '%{http_code}' \
+  big_status="$(curl -sS --connect-timeout 10 --max-time 30 -o /dev/null -w '%{http_code}' \
     -X POST \
     -H "Content-Type: application/json" \
     --data-binary "@${big_json}" \
@@ -267,18 +276,18 @@ main() {
 
   # 1. Health & readiness
   local status
-  status="$(curl -sS -o /dev/null -w '%{http_code}' "${BASE_URL}/healthz")"
+  status="$(curl -sS --connect-timeout 10 --max-time 30 -o /dev/null -w '%{http_code}' "${BASE_URL}/healthz")"
   assert_http_status "200" "$status" "GET /healthz"
 
   local ready_json="${TMP_DIR}/ready.json"
-  status="$(curl -sS -o "$ready_json" -w '%{http_code}' "${BASE_URL}/api/v1/health/ready")"
+  status="$(curl -sS --connect-timeout 10 --max-time 30 -o "$ready_json" -w '%{http_code}' "${BASE_URL}/api/v1/health/ready")"
   assert_http_status "200" "$status" "GET /api/v1/health/ready"
 
   # 2. Next.js SSR routes
-  status="$(curl -sS -o /dev/null -w '%{http_code}' "${BASE_URL}/")"
+  status="$(curl -sS --connect-timeout 10 --max-time 30 -o /dev/null -w '%{http_code}' "${BASE_URL}/")"
   assert_http_status "200" "$status" "GET /"
 
-  status="$(curl -sS -o /dev/null -w '%{http_code}' "${BASE_URL}/studio")"
+  status="$(curl -sS --connect-timeout 10 --max-time 30 -o /dev/null -w '%{http_code}' "${BASE_URL}/studio")"
   assert_http_status "200" "$status" "GET /studio"
 
   # 3. Create unique test location
@@ -289,7 +298,7 @@ main() {
   local loc_payload
   loc_payload="$(printf '{"slug":"%s","name":"E2E Smoke %s","description":"Automated E2E test","film_title":"Smoke Test","country_code":"US","location":{"lat":34.0522,"lon":-118.2437}}' "$slug" "$unique_suffix")"
 
-  status="$(curl -sS -o "$loc_resp" -w '%{http_code}' \
+  status="$(curl -sS --connect-timeout 10 --max-time 30 -o "$loc_resp" -w '%{http_code}' \
     -X POST \
     -H "Content-Type: application/json" \
     -d "$loc_payload" \
@@ -311,7 +320,7 @@ main() {
   local job_payload
   job_payload="$(printf '{"location_id":"%s","prompt":"E2E smoke test 3D scene"}' "$location_id")"
 
-  status="$(curl -sS -o "$job_resp" -w '%{http_code}' \
+  status="$(curl -sS --connect-timeout 10 --max-time 30 -o "$job_resp" -w '%{http_code}' \
     -X POST \
     -H "Content-Type: application/json" \
     -d "$job_payload" \
@@ -335,20 +344,23 @@ main() {
   local result_asset_url=""
 
   while true; do
-    status="$(curl -sS -o "$job_poll" -w '%{http_code}' "${BASE_URL}/api/v1/jobs/${job_id}")"
-    assert_http_status "200" "$status" "GET /api/v1/jobs/${job_id}"
-    job_status="$(json_get_field "$job_poll" "status")"
-    if [[ "$job_status" == "completed" ]]; then
-      result_asset_url="$(json_get_field "$job_poll" "result_asset_url")"
-      break
-    elif [[ "$job_status" == "failed" ]]; then
-      local err_msg
-      err_msg="$(json_get_field "$job_poll" "error_message")"
-      log_err "Job ${job_id} failed: ${err_msg}"
-      return 1
+    status="$(curl -sS --connect-timeout 10 --max-time 30 -o "$job_poll" -w '%{http_code}' "${BASE_URL}/api/v1/jobs/${job_id}" || echo "000")"
+    if [[ "$status" == "200" ]]; then
+      job_status="$(json_get_field "$job_poll" "status")"
+      if [[ "$job_status" == "completed" ]]; then
+        result_asset_url="$(json_get_field "$job_poll" "result_asset_url")"
+        break
+      elif [[ "$job_status" == "failed" ]]; then
+        local err_msg
+        err_msg="$(json_get_field "$job_poll" "error_message")"
+        log_err "Job ${job_id} failed: ${err_msg}"
+        return 1
+      fi
+    else
+      log_info "GET /api/v1/jobs/${job_id}: transient HTTP ${status}, retrying..."
     fi
     if (( $(date +%s) >= deadline )); then
-      log_err "Timed out after ${TIMEOUT_SECS}s waiting for job ${job_id} (last status: ${job_status})"
+      log_err "Timed out after ${TIMEOUT_SECS}s waiting for job ${job_id} (last HTTP: ${status}, last status: ${job_status})"
       return 1
     fi
     sleep 2
@@ -377,11 +389,11 @@ main() {
   verify_glb_download "$assets_path" "assets_glb"
 
   # 7. Verify viewer page and API location-with-scenes
-  status="$(curl -sS -o /dev/null -w '%{http_code}' "${BASE_URL}/locations/${slug}")"
+  status="$(curl -sS --connect-timeout 10 --max-time 30 -o /dev/null -w '%{http_code}' "${BASE_URL}/locations/${slug}")"
   assert_http_status "200" "$status" "GET /locations/${slug}"
 
   local loc_detail="${TMP_DIR}/loc_detail.json"
-  status="$(curl -sS -o "$loc_detail" -w '%{http_code}' "${BASE_URL}/api/v1/locations/${slug}")"
+  status="$(curl -sS --connect-timeout 10 --max-time 30 -o "$loc_detail" -w '%{http_code}' "${BASE_URL}/api/v1/locations/${slug}")"
   assert_http_status "200" "$status" "GET /api/v1/locations/${slug}"
   if ! json_has_nonempty_scenes "$loc_detail"; then
     log_err "GET /api/v1/locations/${slug} returned no scenes: $(cat "$loc_detail")"

@@ -5,10 +5,10 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 TEST_TMP_DIR="$(mktemp -d)"
 
-cleanup() {
+test_cleanup() {
   rm -rf "$TEST_TMP_DIR"
 }
-trap cleanup EXIT
+trap test_cleanup EXIT
 
 PASS_COUNT=0
 FAIL_COUNT=0
