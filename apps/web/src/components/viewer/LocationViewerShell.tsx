@@ -17,17 +17,7 @@ export interface LocationViewerShellProps {
   createSceneManager?: CanvasContainerProps["createSceneManager"];
 }
 
-const LOCATION_SLUG_REGEX = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
-const MAX_SLUG_LENGTH = 100;
-
-export function isValidLocationSlug(slug: unknown): slug is string {
-  return (
-    typeof slug === "string" &&
-    slug.length > 0 &&
-    slug.length <= MAX_SLUG_LENGTH &&
-    LOCATION_SLUG_REGEX.test(slug)
-  );
-}
+export { isValidLocationSlug } from "@/lib/slug";
 
 export function formatAssetSizeBytes(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes < 0) {

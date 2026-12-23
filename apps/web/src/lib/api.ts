@@ -1,3 +1,4 @@
+import { isValidLocationSlug } from "./slug";
 import type {
   ApiErrorBody,
   CreateJobJsonRequest,
@@ -20,7 +21,6 @@ const GLB_MAGIC_BYTES = [0x67, 0x6c, 0x54, 0x46] as const; // "glTF"
 const GLB_VERSION_2 = 2;
 const GLB_HEADER_BYTES = 12;
 
-const SLUG_REGEX = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const SAFE_ID_REGEX = /^[a-zA-Z0-9-]+$/;
 const CONTROL_CHAR_REGEX = /[\x00-\x1f\x7f]/;
 const SCHEME_REGEX = /^[a-zA-Z][a-zA-Z0-9+.-]*:/;
@@ -206,12 +206,7 @@ export function validateGlbBuffer(
 }
 
 function validateSlug(slug: string): string {
-  if (
-    typeof slug !== "string" ||
-    slug.length === 0 ||
-    slug.length > 100 ||
-    !SLUG_REGEX.test(slug)
-  ) {
+  if (!isValidLocationSlug(slug)) {
     throw new Error(`Invalid location slug: "${slug}"`);
   }
   return slug;
