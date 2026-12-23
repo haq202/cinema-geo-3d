@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { ApiError, listJobs, sanitizeStorageAssetUrl } from "@/lib/api";
+import { isValidLocationSlug } from "@/lib/slug";
 import type { BoundingBox, JobDto, JobStatus, LocationDto } from "@/lib/types";
 
 export const MIN_JOB_POLL_INTERVAL_MS = 3_000;
@@ -16,7 +17,6 @@ export interface JobQueuePanelProps {
   pollIntervalMs?: number;
 }
 
-const SLUG_REGEX = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const CONTROL_CHARS_REGEX = /[\x00-\x1f\x7f]/g;
 const MAX_ERROR_MESSAGE_LENGTH = 300;
 
@@ -54,10 +54,6 @@ function formatSafeApiError(error: unknown, fallback: string): string {
     return sanitizeText(error.message, fallback);
   }
   return fallback;
-}
-
-function isValidSlug(slug: string | undefined): slug is string {
-  return typeof slug === "string" && slug.length > 0 && slug.length <= 100 && SLUG_REGEX.test(slug);
 }
 
 function formatBytes(bytes: number): string {
@@ -301,7 +297,7 @@ export function JobQueuePanel({
         <ul data-testid="job-queue-list" className="space-y-3">
           {jobs.map((job) => {
             const location = locationById.get(job.location_id);
-            const safeSlug = location && isValidSlug(location.slug) ? location.slug : null;
+            const safeSlug = location && isValidLocationSlug(location.slug) ? location.slug : null;
             const safeResultUrl = resolveSafeResultUrl(job.result_asset_url);
 
             return (

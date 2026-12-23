@@ -20,6 +20,7 @@ import {
   uploadScene,
   validateGlbBuffer,
 } from "@/lib/api";
+import { isValidLocationSlug, MAX_SLUG_LENGTH } from "@/lib/slug";
 import type {
   CreateLocationRequest,
   JobDto,
@@ -28,11 +29,9 @@ import type {
   SceneDto,
 } from "@/lib/types";
 
-const SLUG_REGEX = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const COUNTRY_CODE_REGEX = /^[A-Z]{2}$/;
 const CONTROL_CHARS_REGEX = /[\x00-\x1f\x7f]/g;
-const MAX_SLUG_LENGTH = 100;
 const MAX_NAME_LENGTH = 200;
 const MAX_FILM_TITLE_LENGTH = 200;
 const MAX_DESCRIPTION_LENGTH = 4_000;
@@ -139,11 +138,11 @@ function validateLocationFormInputs(fields: {
   description: string;
 }): { ok: true; payload: CreateLocationRequest } | { ok: false; error: string } {
   const slug = fields.slug.trim();
-  if (!slug || slug.length > MAX_SLUG_LENGTH || !SLUG_REGEX.test(slug)) {
+  if (!isValidLocationSlug(slug)) {
     return {
       ok: false,
       error:
-        "Slug must be 1–100 lowercase alphanumeric characters separated by single hyphens (e.g. shibuya-crossing).",
+        `Slug must be 1–${MAX_SLUG_LENGTH} lowercase alphanumeric characters separated by single hyphens (e.g. shibuya-crossing).`,
     };
   }
 
@@ -397,7 +396,7 @@ export default function StudioPage() {
       setSceneSuccess(null);
 
       const targetSlug = sceneSlug.trim();
-      if (!targetSlug || targetSlug.length > MAX_SLUG_LENGTH || !SLUG_REGEX.test(targetSlug)) {
+      if (!isValidLocationSlug(targetSlug)) {
         setSceneError("Select a valid target location before uploading a .glb scene.");
         return;
       }
