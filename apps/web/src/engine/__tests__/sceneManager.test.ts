@@ -4,12 +4,13 @@ import * as THREE from "three";
 import type { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AnimationRig } from "@/engine/AnimationRig";
-import type { AssetLoader, LoadedAsset, LoadAssetOptions } from "@/engine/AssetLoader";
+import { AssetLoader, type LoadedAsset, type LoadAssetOptions } from "@/engine/AssetLoader";
 import type { LightingEnvironment } from "@/engine/LightingEnvironment";
 import type { PostProcessing } from "@/engine/PostProcessing";
 import type { RaycastHit, RaycastPicker } from "@/engine/RaycastPicker";
 import { RendererSetup } from "@/engine/RendererSetup";
 import { MAX_DELTA_TIME_SEC, SceneManager, type SceneLoadState } from "@/engine/SceneManager";
+import type { ParsedSceneNodes } from "@/engine/SceneNodeParser";
 
 interface FakeRafHarness {
   pending: Map<number, FrameRequestCallback>;
@@ -69,6 +70,7 @@ function createMockSubsystems(disposalOrder?: string[]) {
   const assetLoader = {
     load: vi.fn(),
     abortPendingLoads: vi.fn(),
+    detectKtx2Support: vi.fn(),
     dispose: vi.fn(() => {
       disposalOrder?.push("assetLoader");
     }),
@@ -500,6 +502,124 @@ describe("SceneManager", () => {
       "assetLoader",
       "rendererSetup",
     ]);
+  });
+
+  it("parses scene nodes during loadScene, invokes onSceneNodesParsed, and clears references on switch and dispose", async () => {
+    installFakeRaf();
+    const container = document.createElement("div");
+    const subs = createMockSubsystems();
+    const parsedEvents: ParsedSceneNodes[] = [];
+
+    const first = makeLoadedAsset("/storage/scenes/annotated.glb", [0, 0, 0]);
+    const spawn = new THREE.Object3D();
+    spawn.name = "SPAWN_POINT";
+    spawn.position.set(12, 1.7, 0);
+    spawn.rotation.y = Math.PI / 2;
+    const collider = new THREE.Mesh(new THREE.BoxGeometry(8, 0.5, 8), new THREE.MeshBasicMaterial());
+    collider.name = "COLLIDER_Ground";
+    const interact = new THREE.Object3D();
+    interact.name = "INTERACT_main_lobby";
+    interact.position.set(20, 1.6, 0);
+    first.asset.scene.add(spawn, collider, interact);
+
+    const second = makeLoadedAsset("/storage/scenes/second.glb", [0, 0, 0]);
+
+    subs.assetLoader.load = vi.fn((url: string) => {
+      if (url.includes("annotated")) {
+        return Promise.resolve(first.asset);
+      }
+      return Promise.resolve(second.asset);
+    });
+
+    const manager = new SceneManager({
+      container,
+      ...subs,
+      onSceneNodesParsed: (parsed) => parsedEvents.push(parsed),
+    });
+
+    expect(subs.assetLoader.detectKtx2Support).toHaveBeenCalledWith(subs.rendererSetup.renderer);
+    expect(manager.getParsedSceneNodes()).toBeNull();
+
+    await manager.loadScene({
+      id: "annotated",
+      asset_url: "/storage/scenes/annotated.glb",
+    });
+
+    const cached = manager.getParsedSceneNodes();
+    expect(cached).not.toBeNull();
+    expect(cached?.spawnPoint.found).toBe(true);
+    expect(cached?.spawnPoint.position.toArray()).toEqual([12, 1.7, 0]);
+    expect(cached?.spawnPoint.yaw).toBeCloseTo(Math.PI / 2, 5);
+    expect(cached?.colliderMeshes).toEqual([collider]);
+    expect(collider.visible).toBe(false);
+    expect(cached?.interactPoints).toHaveLength(1);
+    expect(cached?.interactPoints[0]?.label).toBe("Main Lobby");
+    expect(parsedEvents).toHaveLength(1);
+    expect(parsedEvents[0]).toBe(cached);
+
+    // Switching scenes clears old references and parses the new scene
+    let resolveSecond!: (value: LoadedAsset) => void;
+    subs.assetLoader.load = vi.fn(
+      () =>
+        new Promise<LoadedAsset>((resolve) => {
+          resolveSecond = resolve;
+        }),
+    );
+    const secondPromise = manager.loadScene({
+      id: "second",
+      asset_url: "/storage/scenes/second.glb",
+    });
+    expect(manager.getParsedSceneNodes()).toBeNull();
+
+    resolveSecond(second.asset);
+    await secondPromise;
+    expect(manager.getParsedSceneNodes()?.interactPoints).toEqual([]);
+    expect(manager.getParsedSceneNodes()?.hasExplicitColliders).toBe(false);
+    expect(parsedEvents).toHaveLength(2);
+
+    manager.dispose();
+    expect(manager.getParsedSceneNodes()).toBeNull();
+  });
+
+  it("forwards custom decoder paths and initializes default AssetLoader with KTX2 support", () => {
+    installFakeRaf();
+    const container = document.createElement("div");
+    const canvas = document.createElement("canvas");
+    const mockRenderer = {
+      domElement: canvas,
+      outputColorSpace: THREE.SRGBColorSpace,
+      toneMapping: THREE.ACESFilmicToneMapping,
+      toneMappingExposure: 1.0,
+      shadowMap: { enabled: true, type: THREE.PCFSoftShadowMap },
+      extensions: {
+        has: vi.fn(() => false),
+        get: vi.fn(),
+      },
+      setPixelRatio: vi.fn(),
+      setSize: vi.fn(),
+      dispose: vi.fn(),
+      renderLists: { dispose: vi.fn() },
+    } as unknown as THREE.WebGLRenderer;
+
+    const subs = createMockSubsystems();
+    const manager = new SceneManager({
+      container,
+      renderer: mockRenderer,
+      dracoDecoderPath: "/custom-draco",
+      ktx2TranscoderPath: "/custom-basis",
+      lightingEnvironment: subs.lightingEnvironment,
+      postProcessing: subs.postProcessing,
+      controls: subs.controls,
+      raycastPicker: subs.raycastPicker,
+    });
+
+    expect(manager.assetLoader).toBeInstanceOf(AssetLoader);
+    expect(manager.assetLoader.dracoDecoderPath).toBe("/custom-draco/");
+    expect(manager.assetLoader.ktx2TranscoderPath).toBe("/custom-basis/");
+    expect(mockRenderer.extensions.has).toHaveBeenCalledWith("WEBGL_compressed_texture_astc");
+
+    manager.dispose();
+    expect(manager.assetLoader.isDisposed).toBe(true);
   });
 
   it("contains zero React, Next.js, or Zustand imports across all src/engine files", () => {
