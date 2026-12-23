@@ -156,6 +156,26 @@ main() {
   assert_ok "infra/nginx/nginx.conf sets limit_req_status 429" \
     grep -q 'limit_req_status 429' "$nginx_conf"
 
+  assert_fail "docker-compose.yml does not reference removed minio/minio image" \
+    grep -qE 'image:[[:space:]]*minio/minio(:|@|[[:space:]]|$)' "$compose_file"
+
+  assert_fail "docker-compose.yml does not reference removed minio/mc image" \
+    grep -qE 'image:[[:space:]]*minio/mc(:|@|[[:space:]]|$)' "$compose_file"
+
+  local minio_image
+  minio_image="$(awk '/^  minio:/{flag=1; next} /^  [a-zA-Z0-9_-]+:/{flag=0} flag && $1 == "image:" {print $2; exit}' "$compose_file")"
+  assert_ok "minio image is pinned with @sha256:<64-hex>" \
+    grep -qE '^[^:]+(:[^@]+)?@sha256:[0-9a-f]{64}$' <<< "$minio_image"
+  assert_fail "minio image does not use :latest" \
+    grep -qE ':latest(@|$)' <<< "$minio_image"
+
+  local minio_init_image
+  minio_init_image="$(awk '/^  minio-init:/{flag=1; next} /^  [a-zA-Z0-9_-]+:/{flag=0} flag && $1 == "image:" {print $2; exit}' "$compose_file")"
+  assert_ok "minio-init image is pinned with @sha256:<64-hex>" \
+    grep -qE '^[^:]+(:[^@]+)?@sha256:[0-9a-f]{64}$' <<< "$minio_init_image"
+  assert_fail "minio-init image does not use :latest" \
+    grep -qE ':latest(@|$)' <<< "$minio_init_image"
+
   printf '\nSummary: %d passed, %d failed\n' "$PASS_COUNT" "$FAIL_COUNT"
   if (( FAIL_COUNT > 0 )); then
     exit 1
