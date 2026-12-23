@@ -75,6 +75,9 @@ http {
         image/svg+xml
         model/gltf+json;
 
+    # Support long origin keys (>= 48 chars, e.g. Cloudflare Quick Tunnel URLs) in map hashes
+    map_hash_bucket_size 512;
+
     # WebSocket upgrade mapping
     map $http_upgrade $connection_upgrade {
         default upgrade;
@@ -88,13 +91,14 @@ http {
         "https" "https";
     }
 
-    # Strict CORS origin allowlist (exact origins only; never wildcard '*' or untrusted regex).
-    # Keep in sync with CORS_ALLOWED_ORIGIN in .env for deployed / Quick Tunnel origins.
+    # Strict CORS origin allowlist (rendered via envsubst from validated CORS_ALLOWED_ORIGIN; never wildcard '*').
+    # Optional *.trycloudflare.com regex is enabled ONLY when CORS_ALLOW_TRYCLOUDFLARE_DEV=true.
     map $http_origin $cors_allowed_origin {
         default "";
-        "https://change-me.example.com" $http_origin;
+        ${CORS_PRIMARY_MAP_RULE}
         "http://localhost"              $http_origin;
         "http://localhost:3000"         $http_origin;
+        ${CORS_TRYCLOUDFLARE_MAP_RULE}
     }
 
     # Emit Allow-Credentials and storage Expose-Headers only when Origin matched the explicit allowlist
