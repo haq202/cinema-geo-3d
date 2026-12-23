@@ -333,8 +333,45 @@ services:
     # No host port mapping: all external ingress enters via cloudflared Quick Tunnel
     expose:
       - "80"
+    environment:
+      CORS_ALLOWED_ORIGIN: ${CORS_ALLOWED_ORIGIN:?CORS_ALLOWED_ORIGIN is required}
+      CORS_ALLOW_TRYCLOUDFLARE_DEV: ${CORS_ALLOW_TRYCLOUDFLARE_DEV:-false}
     volumes:
       - ./infra/nginx:/etc/nginx:ro
+    entrypoint:
+      - /bin/sh
+      - -eu
+      - -c
+      - |
+        NL="$$(printf '\n_')"
+        NL="$${NL%_}"
+        CR="$$(printf '\r')"
+        case "$$CORS_ALLOWED_ORIGIN" in
+          ""|*"$$NL"*|*"$$CR"*|*" "*|*"	"*|*"*"*|*";"*|*"\""*|*"'"*|*"\\"*|*"$$"*)
+            echo "Invalid CORS_ALLOWED_ORIGIN" >&2
+            exit 1
+            ;;
+        esac
+        if ! printf '%s\n' "$$CORS_ALLOWED_ORIGIN" | grep -Eq '^https?://[A-Za-z0-9.-]+(:[0-9]{1,5})?$$'; then
+          echo "Invalid CORS_ALLOWED_ORIGIN format" >&2
+          exit 1
+        fi
+        case "$${CORS_ALLOW_TRYCLOUDFLARE_DEV:-false}" in
+          true)
+            CORS_TRYCLOUDFLARE_MAP_RULE='~^https://[a-z0-9-]+\.trycloudflare\.com$$ $$http_origin;'
+            ;;
+          false)
+            CORS_TRYCLOUDFLARE_MAP_RULE='# trycloudflare.com dev origin disabled (CORS_ALLOW_TRYCLOUDFLARE_DEV=false)'
+            ;;
+          *)
+            echo "Invalid CORS_ALLOW_TRYCLOUDFLARE_DEV: must be true or false" >&2
+            exit 1
+            ;;
+        esac
+        export CORS_ALLOWED_ORIGIN CORS_TRYCLOUDFLARE_MAP_RULE
+        envsubst '$${CORS_ALLOWED_ORIGIN} $${CORS_TRYCLOUDFLARE_MAP_RULE}' < /etc/nginx/nginx.conf.template > /tmp/nginx.conf
+        nginx -t -c /tmp/nginx.conf
+        exec nginx -c /tmp/nginx.conf -g 'daemon off;'
     depends_on:
       minio:
         condition: service_healthy
