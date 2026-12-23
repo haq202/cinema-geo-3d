@@ -8,7 +8,7 @@ import type { AssetLoader, LoadedAsset, LoadAssetOptions } from "@/engine/AssetL
 import type { LightingEnvironment } from "@/engine/LightingEnvironment";
 import type { PostProcessing } from "@/engine/PostProcessing";
 import type { RaycastHit, RaycastPicker } from "@/engine/RaycastPicker";
-import type { RendererSetup } from "@/engine/RendererSetup";
+import { RendererSetup } from "@/engine/RendererSetup";
 import { MAX_DELTA_TIME_SEC, SceneManager, type SceneLoadState } from "@/engine/SceneManager";
 
 interface FakeRafHarness {
@@ -279,8 +279,8 @@ describe("SceneManager", () => {
     manager.play();
     const countAfterPlay = timelineEvents.length;
 
-    // Simulate 60 frames (~1 second at 16.67ms/frame) starting from t = 1000ms
-    const baseMs = 1000;
+    // Simulate 60 frames (~1 second at 16.67ms/frame) starting from current performance.now()
+    const baseMs = performance.now();
     for (let i = 0; i < 60; i += 1) {
       raf.step(baseMs + i * 16.67);
     }
@@ -288,6 +288,57 @@ describe("SceneManager", () => {
     const playbackEmits = timelineEvents.length - countAfterPlay;
     expect(playbackEmits).toBeLessThanOrEqual(15);
     expect(playbackEmits).toBeGreaterThanOrEqual(10);
+
+    // Non-monotonic rAF timestamp (earlier than lastTimelineEmitMs) must not suppress emission
+    const countBeforeEarlierFrame = timelineEvents.length;
+    raf.step(baseMs - 500);
+    expect(timelineEvents.length).toBe(countBeforeEarlierFrame + 1);
+
+    manager.dispose();
+  });
+
+  it("constructs with a real RendererSetup without crashing and avoids redundant viewport sync on resize", () => {
+    installFakeRaf();
+    const container = document.createElement("div");
+    vi.spyOn(container, "clientWidth", "get").mockReturnValue(1280);
+    vi.spyOn(container, "clientHeight", "get").mockReturnValue(720);
+
+    const canvas = document.createElement("canvas");
+    const mockRenderer = {
+      domElement: canvas,
+      outputColorSpace: THREE.SRGBColorSpace,
+      toneMapping: THREE.ACESFilmicToneMapping,
+      toneMappingExposure: 1.0,
+      shadowMap: { enabled: true, type: THREE.PCFSoftShadowMap },
+      setPixelRatio: vi.fn(),
+      setSize: vi.fn(),
+      dispose: vi.fn(),
+      renderLists: { dispose: vi.fn() },
+    } as unknown as THREE.WebGLRenderer;
+
+    const subs = createMockSubsystems();
+    const manager = new SceneManager({
+      container,
+      renderer: mockRenderer,
+      assetLoader: subs.assetLoader,
+      lightingEnvironment: subs.lightingEnvironment,
+      postProcessing: subs.postProcessing,
+      controls: subs.controls,
+      raycastPicker: subs.raycastPicker,
+    });
+
+    expect(manager.rendererSetup).toBeInstanceOf(RendererSetup);
+    expect(manager.camera.aspect).toBeCloseTo(1280 / 720, 5);
+    expect(subs.postProcessing.setSize).not.toHaveBeenCalled();
+
+    manager.resize(800, 600);
+    expect(manager.camera.aspect).toBeCloseTo(800 / 600, 5);
+    expect(subs.postProcessing.setSize).toHaveBeenCalledTimes(1);
+    expect(subs.postProcessing.setSize).toHaveBeenCalledWith(800, 600, expect.any(Number));
+
+    // Repeated resize with identical dimensions/DPR must not re-sync postProcessing targets
+    manager.resize(800, 600);
+    expect(subs.postProcessing.setSize).toHaveBeenCalledTimes(1);
 
     manager.dispose();
   });

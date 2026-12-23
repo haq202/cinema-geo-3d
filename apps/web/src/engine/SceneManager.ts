@@ -132,6 +132,7 @@ export class SceneManager {
   private running = false;
   private lastTimestampMs: number | null = null;
   private lastTimelineEmitMs: number | null = null;
+  private lastSyncedViewport: { width: number; height: number; dpr: number } | null = null;
   private disposed = false;
 
   // Scratch vectors reused during Box3 camera framing
@@ -619,18 +620,24 @@ export class SceneManager {
   }
 
   private syncViewport(width: number, height: number): void {
-    if (this.disposed) {
+    if (this.disposed || !this.camera || !this.postProcessing || !this.rendererSetup) {
       return;
     }
-    const safeWidth = Math.max(1, width);
-    const safeHeight = Math.max(1, height);
+    const safeWidth = Number.isFinite(width) ? Math.max(1, width) : 1;
+    const safeHeight = Number.isFinite(height) ? Math.max(1, height) : 1;
+    const dpr = this.rendererSetup.getEffectivePixelRatio();
+    if (
+      this.lastSyncedViewport !== null &&
+      this.lastSyncedViewport.width === safeWidth &&
+      this.lastSyncedViewport.height === safeHeight &&
+      this.lastSyncedViewport.dpr === dpr
+    ) {
+      return;
+    }
+    this.lastSyncedViewport = { width: safeWidth, height: safeHeight, dpr };
     this.camera.aspect = safeWidth / safeHeight;
     this.camera.updateProjectionMatrix();
-    this.postProcessing.setSize(
-      safeWidth,
-      safeHeight,
-      this.rendererSetup.getEffectivePixelRatio(),
-    );
+    this.postProcessing.setSize(safeWidth, safeHeight, dpr);
   }
 
   private emitTimelineProgress(nowMs: number, force: boolean): void {
@@ -640,6 +647,7 @@ export class SceneManager {
     if (
       !force &&
       this.lastTimelineEmitMs !== null &&
+      nowMs >= this.lastTimelineEmitMs &&
       nowMs - this.lastTimelineEmitMs < this.timelineThrottleMs
     ) {
       return;
