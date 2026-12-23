@@ -420,7 +420,7 @@ describe("Explore & Dynamic Viewer Pages", () => {
       expect(container.querySelector('[data-testid="viewer-empty-scenes-state"]')).not.toBeNull();
     });
 
-    it("renders published scene tabs, metadata, switches scenes, and resets viewerStore on slug change/unmount", async () => {
+    it("renders full-window viewport, GameHUD controls, scene pills, switches scenes, and excludes legacy HUDs", async () => {
       const { createSceneManager, loadScene } = createMockSceneManagerFactory();
       const fetchMock = vi.fn(async (_input: RequestInfo | URL) => {
         void _input;
@@ -439,38 +439,59 @@ describe("Explore & Dynamic Viewer Pages", () => {
       await flushMicrotasks();
 
       expect(String(fetchMock.mock.calls[0]?.[0])).toBe("/api/v1/locations/shibuya-crossing");
-      expect(container.querySelector('[data-testid="viewer-shell"]')).not.toBeNull();
+
+      // Full-window viewport (100vw x 100vh)
+      const shell = container.querySelector('[data-testid="viewer-shell"]') as HTMLDivElement | null;
+      expect(shell).not.toBeNull();
+      expect(shell?.className).toContain("fixed");
+      expect(shell?.className).toContain("inset-0");
+      expect(shell?.className).toContain("h-screen");
+      expect(shell?.className).toContain("w-screen");
       expect(container.querySelector('[data-testid="canvas-container-root"]')).not.toBeNull();
-      expect(container.querySelector('[data-testid="compare-overlay-root"]')).not.toBeNull();
-      expect(container.querySelector('[data-testid="timeline-hud"]')).not.toBeNull();
+
+      // Minimal GameHUD elements: reticle, location name, controls hint, Back to / link
+      expect(container.querySelector('[data-testid="game-hud"]')).not.toBeNull();
+      expect(container.querySelector('[data-testid="game-hud-reticle"]')).not.toBeNull();
+      expect(container.querySelector('[data-testid="viewer-location-name"]')?.textContent).toBe(
+        "Shibuya Crossing",
+      );
+
+      const backLink = container.querySelector(
+        '[data-testid="game-hud-back-link"]',
+      ) as HTMLAnchorElement | null;
+      expect(backLink).not.toBeNull();
+      expect(backLink?.getAttribute("href")).toBe("/");
+
+      const controlsHint = container.querySelector(
+        '[data-testid="game-hud-controls-hint"]',
+      )?.textContent;
+      expect(controlsHint).toContain("WASD");
+      expect(controlsHint).toContain("Shift");
+      expect(controlsHint).toContain("Space");
+      expect(controlsHint).toContain("V");
+      expect(controlsHint).toContain("E");
+      expect(controlsHint).toContain("Esc");
+
+      // Legacy HUDs & CompareOverlay completely removed
+      expect(container.querySelector('[data-testid="compare-overlay-root"]')).toBeNull();
+      expect(container.querySelector('[data-testid="timeline-hud"]')).toBeNull();
+      expect(container.querySelector('[data-testid="viewer-metadata-panel"]')).toBeNull();
+      const fullText = container.textContent ?? "";
+      expect(fullText).not.toContain("Exposure");
+      expect(fullText).not.toContain("Ambient Intensity");
+      expect(fullText).not.toContain("Bloom");
+      expect(fullText).not.toContain("Play");
+      expect(fullText).not.toContain("Pause");
+      expect(fullText).not.toContain("Overlay");
+      expect(fullText).not.toContain("Split");
 
       // Only 2 published scenes should be shown in tabs (draft excluded)
       expect(container.querySelector('[data-testid="scene-tab-scene-1"]')).not.toBeNull();
       expect(container.querySelector('[data-testid="scene-tab-scene-2"]')).not.toBeNull();
       expect(container.querySelector('[data-testid="scene-tab-scene-draft"]')).toBeNull();
-
-      // Technical metadata rendered
-      expect(container.querySelector('[data-testid="meta-film-title"]')?.textContent).toBe(
-        "Lost in Translation",
-      );
-      expect(container.querySelector('[data-testid="meta-triangles"]')?.textContent).toBe("48,500");
-      expect(container.querySelector('[data-testid="meta-asset-size"]')?.textContent).toBe(
-        "2.50 MB",
-      );
-      expect(container.querySelector('[data-testid="meta-bounding-box"]')?.textContent).toBe(
-        "20.0m × 12.0m × 20.0m",
-      );
-      expect(container.querySelector('[data-testid="meta-coordinates"]')?.textContent).toBe(
-        "35.65950, 139.70040",
-      );
       expect(loadScene).toHaveBeenCalledTimes(1);
 
-      // Mutate store state, then switch scene tab -> resets timeline/hit for new scene
-      act(() => {
-        useViewerStore.getState().setTimelineProgress(0.75);
-        useViewerStore.getState().setIsPlaying(true);
-      });
-
+      // Switch scene tab -> updates activeSceneId and loads second scene
       const scene2Tab = container.querySelector(
         '[data-testid="scene-tab-scene-2"]',
       ) as HTMLButtonElement;
@@ -479,9 +500,6 @@ describe("Explore & Dynamic Viewer Pages", () => {
       });
 
       expect(useViewerStore.getState().activeSceneId).toBe("scene-2");
-      expect(useViewerStore.getState().timelineProgress).toBe(0);
-      expect(useViewerStore.getState().isPlaying).toBe(false);
-      expect(container.querySelector('[data-testid="meta-triangles"]')?.textContent).toBe("92,100");
       expect(loadScene).toHaveBeenCalledTimes(2);
 
       // Unmount resets viewerStore completely
@@ -489,6 +507,29 @@ describe("Explore & Dynamic Viewer Pages", () => {
         root.unmount();
       });
       expect(useViewerStore.getState()).toMatchObject(INITIAL_VIEWER_STATE);
+    });
+
+    it("hides scene-selector pills when only one published scene exists", async () => {
+      const { createSceneManager } = createMockSceneManagerFactory();
+      const singleSceneLocation = makeLocationWithScenes({
+        scenes: [makeLocationWithScenes().scenes[0]!],
+      });
+      const fetchMock = vi.fn(async () => jsonResponse(singleSceneLocation));
+      vi.stubGlobal("fetch", fetchMock);
+
+      await act(async () => {
+        root.render(
+          React.createElement(LocationViewerShell, {
+            slug: "shibuya-crossing",
+            createSceneManager,
+          }),
+        );
+      });
+      await flushMicrotasks();
+
+      expect(container.querySelector('[data-testid="viewer-shell"]')).not.toBeNull();
+      expect(container.querySelector('[data-testid="game-hud"]')).not.toBeNull();
+      expect(container.querySelector('[data-testid="viewer-scene-tabs"]')).toBeNull();
     });
   });
 });

@@ -40,9 +40,9 @@ function clampProgressPercent(value: number): number {
 }
 
 /**
- * Client-side 3D viewport wrapper that mounts SceneManager once, syncs commands
- * imperatively via Zustand subscribe(), handles ResizeObserver, and guarantees
- * deterministic VRAM disposal on unmount without per-frame React re-renders.
+ * Client-side 3D viewport wrapper that mounts SceneManager once, handles
+ * ResizeObserver and WebGL context-loss recovery, and guarantees deterministic
+ * VRAM disposal on unmount without per-frame React re-renders.
  */
 export const CanvasContainer = forwardRef<CanvasContainerHandle, CanvasContainerProps>(
   function CanvasContainer(
@@ -64,8 +64,6 @@ export const CanvasContainer = forwardRef<CanvasContainerHandle, CanvasContainer
       if (!manager || manager.isDisposed) {
         return;
       }
-      useViewerStore.getState().setIsPlaying(false);
-      manager.pause();
       const currentAsset = manager.getCurrentAsset();
       const box =
         currentAsset && !currentAsset.stats.boundingBox.isEmpty()
@@ -97,10 +95,8 @@ export const CanvasContainer = forwardRef<CanvasContainerHandle, CanvasContainer
         return;
       }
 
-      let syncingFromEngine = false;
       let manager: SceneManager | null = null;
       let resizeObserver: ResizeObserver | null = null;
-      let unsubscribeStore: (() => void) | null = null;
 
       try {
         manager = createSceneManager({
@@ -111,37 +107,6 @@ export const CanvasContainer = forwardRef<CanvasContainerHandle, CanvasContainer
           onProgress: (progressPercent) => {
             useViewerStore.getState().setLoadProgress(clampProgressPercent(progressPercent));
           },
-          onHit: (hit) => {
-            useViewerStore.getState().setSelectedHit(hit);
-          },
-          onTimelineProgress: (progress, isPlaying, durationSec) => {
-            syncingFromEngine = true;
-            try {
-              const store = useViewerStore.getState();
-              if (store.durationSec !== durationSec) {
-                store.setDurationSec(durationSec);
-              }
-              if (store.timelineProgress !== progress) {
-                store.setTimelineProgress(progress);
-              }
-              if (store.isPlaying !== isPlaying) {
-                store.setIsPlaying(isPlaying);
-              }
-            } finally {
-              syncingFromEngine = false;
-            }
-          },
-          onPlaybackChange: (isPlaying) => {
-            syncingFromEngine = true;
-            try {
-              const store = useViewerStore.getState();
-              if (store.isPlaying !== isPlaying) {
-                store.setIsPlaying(isPlaying);
-              }
-            } finally {
-              syncingFromEngine = false;
-            }
-          },
           onContextLost: () => {
             setContextLost(true);
           },
@@ -151,34 +116,6 @@ export const CanvasContainer = forwardRef<CanvasContainerHandle, CanvasContainer
         });
 
         sceneManagerRef.current = manager;
-
-        const initialState = useViewerStore.getState();
-        manager.setExposure(initialState.exposure);
-        manager.setAmbientIntensity(initialState.ambientIntensity);
-        manager.setBloomEnabled(initialState.bloomEnabled);
-
-        unsubscribeStore = useViewerStore.subscribe((state, prevState) => {
-          if (!manager || manager.isDisposed) {
-            return;
-          }
-          if (!syncingFromEngine) {
-            if (state.isPlaying !== prevState.isPlaying) {
-              manager.setPlaying(state.isPlaying);
-            }
-            if (state.timelineProgress !== prevState.timelineProgress) {
-              manager.seek(state.timelineProgress);
-            }
-          }
-          if (state.exposure !== prevState.exposure) {
-            manager.setExposure(state.exposure);
-          }
-          if (state.ambientIntensity !== prevState.ambientIntensity) {
-            manager.setAmbientIntensity(state.ambientIntensity);
-          }
-          if (state.bloomEnabled !== prevState.bloomEnabled) {
-            manager.setBloomEnabled(state.bloomEnabled);
-          }
-        });
 
         if (typeof ResizeObserver !== "undefined") {
           resizeObserver = new ResizeObserver((entries) => {
@@ -211,10 +148,6 @@ export const CanvasContainer = forwardRef<CanvasContainerHandle, CanvasContainer
       }
 
       return () => {
-        if (unsubscribeStore) {
-          unsubscribeStore();
-          unsubscribeStore = null;
-        }
         if (resizeObserver) {
           resizeObserver.disconnect();
           resizeObserver = null;
@@ -235,19 +168,6 @@ export const CanvasContainer = forwardRef<CanvasContainerHandle, CanvasContainer
 
       const store = useViewerStore.getState();
       store.resetForScene(scene.id ?? null);
-
-      const config = scene.scene_config;
-      if (config) {
-        if (typeof config.exposure === "number" && Number.isFinite(config.exposure)) {
-          store.setExposure(config.exposure);
-        }
-        if (
-          typeof config.ambient_intensity === "number" &&
-          Number.isFinite(config.ambient_intensity)
-        ) {
-          store.setAmbientIntensity(config.ambient_intensity);
-        }
-      }
 
       void manager.loadScene(scene).catch(() => {
         // Error state is propagated through SceneManager's onLoadState callback.
