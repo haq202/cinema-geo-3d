@@ -149,6 +149,25 @@ main() {
   assert_ok "infra/nginx/conf.d/default.conf blocks bare /storage/ with 404" \
     grep -qE 'location = /storage/ \{[^}]*return 404' <(tr '\n' ' ' < "$nginx_default")
 
+  local storage_stream_block
+  storage_stream_block="$(awk '/location ~ "\^\/\(\?:storage\|assets\)\//{flag=1} flag{print} flag && /^    \}$/{exit}' "$nginx_default")"
+  assert_ok "infra/nginx/conf.d/default.conf /storage|/assets block hides upstream X-Content-Type-Options" \
+    grep -qE '^[[:space:]]*proxy_hide_header[[:space:]]+X-Content-Type-Options;' <<< "$storage_stream_block"
+  assert_ok "infra/nginx/conf.d/default.conf /storage|/assets block hides upstream Vary" \
+    grep -qE '^[[:space:]]*proxy_hide_header[[:space:]]+Vary;' <<< "$storage_stream_block"
+  assert_ok "infra/nginx/conf.d/default.conf /storage|/assets block hides upstream X-Robots-Tag" \
+    grep -qE '^[[:space:]]*proxy_hide_header[[:space:]]+X-Robots-Tag;' <<< "$storage_stream_block"
+  assert_ok "infra/nginx/conf.d/default.conf /storage|/assets block disables gzip to prevent Vary duplication" \
+    grep -qE '^[[:space:]]*gzip[[:space:]]+off;' <<< "$storage_stream_block"
+
+  local scenes_upload_block
+  scenes_upload_block="$(awk 'index($0, "location ~ ^/api/v1/locations/[a-z0-9-]+/scenes$") > 0 {flag=1} flag{print} flag && /^    \}$/{exit}' "$nginx_default")"
+  assert_ok "infra/nginx/conf.d/default.conf preserves client_max_body_size 100m on /api/v1/locations/.../scenes" \
+    grep -qE '^[[:space:]]*client_max_body_size[[:space:]]+100m;' <<< "$scenes_upload_block"
+
+  assert_ok "infra/nginx/nginx.conf.template keeps gzip enabled for text/JSON/SVG/glTF-JSON routes" \
+    grep -qE '^[[:space:]]*gzip[[:space:]]+on;' "$nginx_template"
+
   assert_fail "static infra/nginx/nginx.conf is removed in favor of nginx.conf.template" \
     test -e "$nginx_conf"
 
