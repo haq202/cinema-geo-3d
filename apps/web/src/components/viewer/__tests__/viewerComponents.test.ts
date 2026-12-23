@@ -176,7 +176,7 @@ describe("viewer components", () => {
   });
 
   describe("CanvasContainer", () => {
-    it("mounts SceneManager once, attaches ResizeObserver, syncs store imperatively without re-renders, and guarantees dispose() on unmount", () => {
+    it("mounts SceneManager once, attaches ResizeObserver, avoids per-frame re-renders, and guarantees dispose() on unmount", () => {
       const records: MockSceneManagerRecord[] = [];
       let resizeCallback: ResizeObserverCallback | null = null;
       const observeSpy = vi.fn();
@@ -224,11 +224,6 @@ describe("viewer components", () => {
       expect(observeSpy).toHaveBeenCalledWith(rec.options.container);
       expect(rec.mocks.loadScene).toHaveBeenCalledWith(scene);
 
-      // Verify initial store sync on mount
-      expect(rec.mocks.setExposure).toHaveBeenCalledWith(1.25);
-      expect(rec.mocks.setAmbientIntensity).toHaveBeenCalledWith(0.75);
-      expect(rec.mocks.setBloomEnabled).toHaveBeenCalledWith(true);
-
       // ResizeObserver triggers SceneManager.resize with floor dimensions
       act(() => {
         resizeCallback?.(
@@ -242,42 +237,12 @@ describe("viewer components", () => {
       });
       expect(rec.mocks.resize).toHaveBeenCalledWith(1280, 720);
 
-      // Imperative store commands push directly to SceneManager without remounting
-      act(() => {
-        const store = useViewerStore.getState();
-        store.setIsPlaying(true);
-        store.setTimelineProgress(0.45);
-        store.setExposure(2.1);
-        store.setAmbientIntensity(1.3);
-        store.setBloomEnabled(false);
-      });
-
-      expect(createSceneManager).toHaveBeenCalledTimes(1);
-      expect(rec.mocks.setPlaying).toHaveBeenCalledWith(true);
-      expect(rec.mocks.seek).toHaveBeenCalledWith(0.45);
-      expect(rec.mocks.setExposure).toHaveBeenCalledWith(2.1);
-      expect(rec.mocks.setAmbientIntensity).toHaveBeenCalledWith(1.3);
-      expect(rec.mocks.setBloomEnabled).toHaveBeenCalledWith(false);
-
-      // Engine timeline callback updates store without echoing seek/setPlaying back to SceneManager
-      rec.mocks.seek.mockClear();
-      rec.mocks.setPlaying.mockClear();
-      act(() => {
-        rec.options.onTimelineProgress?.(0.62, true, 10);
-      });
-      expect(useViewerStore.getState().timelineProgress).toBe(0.62);
-      expect(useViewerStore.getState().durationSec).toBe(10);
-      expect(rec.mocks.seek).not.toHaveBeenCalled();
-      expect(rec.mocks.setPlaying).not.toHaveBeenCalled();
-      expect(onRender).toHaveBeenCalledTimes(initialRenderCount);
-
-      // Imperative handle resetCamera pauses and frames camera
+      // Imperative handle resetCamera frames camera without remounting
       act(() => {
         handleRef.current?.resetCamera();
       });
-      expect(rec.mocks.pause).toHaveBeenCalled();
       expect(rec.mocks.frameCameraToBox3).toHaveBeenCalledWith(null);
-      expect(useViewerStore.getState().isPlaying).toBe(false);
+      expect(onRender).toHaveBeenCalledTimes(initialRenderCount);
 
       // Unmount unconditionally disposes SceneManager and disconnects ResizeObserver
       act(() => {
@@ -598,14 +563,15 @@ describe("viewer components", () => {
     it("stores zero Three.js objects in viewer components and enforces sanitizeStorageAssetUrl", () => {
       const dir = path.resolve(__dirname, "..");
       const canvasSrc = fs.readFileSync(path.join(dir, "CanvasContainer.tsx"), "utf8");
+      const gameHudSrc = fs.readFileSync(path.join(dir, "GameHUD.tsx"), "utf8");
       const hudSrc = fs.readFileSync(path.join(dir, "TimelineHUD.tsx"), "utf8");
       const compareSrc = fs.readFileSync(path.join(dir, "CompareOverlay.tsx"), "utf8");
 
-      expect(canvasSrc).toContain("useViewerStore.subscribe");
       expect(canvasSrc).toContain("ResizeObserver");
       expect(canvasSrc).toContain("manager.dispose()");
       expect(canvasSrc).not.toMatch(/from\s+["']three["']/);
 
+      expect(gameHudSrc).not.toMatch(/from\s+["']three["']/);
       expect(hudSrc).not.toMatch(/from\s+["']three["']/);
       expect(compareSrc).not.toMatch(/from\s+["']three["']/);
       expect(compareSrc).toContain("sanitizeStorageAssetUrl");

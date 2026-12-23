@@ -6,10 +6,9 @@ import {
   CanvasContainer,
   type CanvasContainerProps,
 } from "@/components/viewer/CanvasContainer";
-import { CompareOverlay } from "@/components/viewer/CompareOverlay";
-import { TimelineHUD } from "@/components/viewer/TimelineHUD";
+import { GameHUD } from "@/components/viewer/GameHUD";
 import { ApiError, getLocationBySlug, sanitizeStorageAssetUrl } from "@/lib/api";
-import type { BoundingBox, LocationWithScenesDto, SceneDto } from "@/lib/types";
+import type { LocationWithScenesDto, SceneDto } from "@/lib/types";
 import { useViewerStore } from "@/store/viewerStore";
 
 export interface LocationViewerShellProps {
@@ -18,50 +17,6 @@ export interface LocationViewerShellProps {
 }
 
 export { isValidLocationSlug } from "@/lib/slug";
-
-export function formatAssetSizeBytes(bytes: number): string {
-  if (!Number.isFinite(bytes) || bytes < 0) {
-    return "0 B";
-  }
-  if (bytes < 1024) {
-    return `${Math.round(bytes)} B`;
-  }
-  const units = ["KB", "MB", "GB", "TB"];
-  let value = bytes / 1024;
-  let unitIndex = 0;
-  while (value >= 1024 && unitIndex < units.length - 1) {
-    value /= 1024;
-    unitIndex += 1;
-  }
-  return `${value.toFixed(value >= 100 ? 0 : value >= 10 ? 1 : 2)} ${units[unitIndex]}`;
-}
-
-export function formatTriangleCount(count: number): string {
-  if (!Number.isFinite(count) || count < 0) {
-    return "0";
-  }
-  return Math.round(count).toLocaleString("en-US");
-}
-
-export function formatBoundingBox(bbox: BoundingBox | null | undefined): string {
-  if (!bbox) {
-    return "N/A";
-  }
-  const dx = Math.abs(bbox.max[0] - bbox.min[0]);
-  const dy = Math.abs(bbox.max[1] - bbox.min[1]);
-  const dz = Math.abs(bbox.max[2] - bbox.min[2]);
-  if (![dx, dy, dz].every((n) => Number.isFinite(n))) {
-    return "N/A";
-  }
-  return `${dx.toFixed(1)}m × ${dy.toFixed(1)}m × ${dz.toFixed(1)}m`;
-}
-
-export function formatGeoCoordinates(lat: number, lon: number): string {
-  if (!Number.isFinite(lat) || !Number.isFinite(lon)) {
-    return "N/A";
-  }
-  return `${lat.toFixed(5)}, ${lon.toFixed(5)}`;
-}
 
 function isAbortError(error: unknown): boolean {
   return error instanceof Error && error.name === "AbortError";
@@ -88,7 +43,6 @@ export function LocationViewerShell({
   const [notFoundState, setNotFoundState] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [selectedSceneId, setSelectedSceneId] = useState<string | null>(null);
-  const [resetTrigger, setResetTrigger] = useState(0);
   const [reloadTick, setReloadTick] = useState(0);
 
   useEffect(() => {
@@ -161,10 +115,6 @@ export function LocationViewerShell({
     useViewerStore.getState().resetForScene(sceneId);
   }, []);
 
-  const handleResetCamera = useCallback(() => {
-    setResetTrigger((prev) => prev + 1);
-  }, []);
-
   if (loading) {
     return (
       <div
@@ -232,162 +182,74 @@ export function LocationViewerShell({
     );
   }
 
+  if (publishedScenes.length === 0) {
+    return (
+      <section
+        data-testid="viewer-empty-scenes-state"
+        className="mx-auto my-12 flex max-w-xl flex-col items-center justify-center gap-3 rounded-xl border border-cinema-border bg-cinema-surface p-12 text-center"
+      >
+        <h1 className="text-base font-semibold text-cinema-text">
+          No Published 3D Scenes Yet
+        </h1>
+        <p className="max-w-md text-sm text-cinema-muted">
+          This location does not have any published 3D scenes available for viewing.
+        </p>
+        <div className="flex items-center gap-3">
+          <Link
+            href="/studio"
+            className="rounded-lg bg-cinema-accent px-4 py-2 text-xs font-semibold text-cinema-bg transition-colors hover:bg-cinema-accent-hover"
+          >
+            Upload in Studio
+          </Link>
+          <Link
+            href="/"
+            className="rounded-lg border border-cinema-border bg-cinema-elevated px-4 py-2 text-xs font-medium text-cinema-text hover:border-cinema-accent"
+          >
+            Back to Explore
+          </Link>
+        </div>
+      </section>
+    );
+  }
+
+  if (!activeScene) {
+    return (
+      <section
+        role="alert"
+        data-testid="viewer-invalid-asset-state"
+        className="mx-auto my-12 flex max-w-xl flex-col items-center justify-center gap-3 rounded-xl border border-red-500/40 bg-cinema-surface p-12 text-center"
+      >
+        <h1 className="text-base font-semibold text-red-400">
+          Scene Asset URL Blocked
+        </h1>
+        <p className="max-w-md text-sm text-cinema-muted">
+          The selected scene references an invalid or unsafe storage asset path.
+        </p>
+        <Link
+          href="/"
+          className="rounded-lg border border-cinema-border bg-cinema-elevated px-4 py-2 text-xs font-medium text-cinema-text hover:border-cinema-accent"
+        >
+          Back to Explore
+        </Link>
+      </section>
+    );
+  }
+
   return (
     <div
       data-testid="viewer-shell"
-      className="mx-auto flex w-full max-w-7xl flex-col gap-4 px-4 py-6 sm:px-6"
+      className="fixed inset-0 z-50 h-screen w-screen overflow-hidden bg-cinema-bg"
     >
-      {/* Header & Scene Selector Tabs */}
-      <div className="flex flex-col justify-between gap-4 border-b border-cinema-border pb-4 lg:flex-row lg:items-end">
-        <div>
-          <div className="flex flex-wrap items-center gap-2 text-xs text-cinema-muted">
-            <Link href="/" className="hover:text-cinema-accent">
-              Explore
-            </Link>
-            <span aria-hidden="true">/</span>
-            <span className="font-mono text-cinema-text">{location.slug}</span>
-          </div>
-          <h1 className="mt-1 text-2xl font-semibold text-cinema-text" data-testid="viewer-location-name">
-            {location.name}
-          </h1>
-          {location.description ? (
-            <p className="mt-1 max-w-3xl text-sm text-cinema-muted">{location.description}</p>
-          ) : null}
-        </div>
-
-        {publishedScenes.length > 0 ? (
-          <div
-            role="tablist"
-            aria-label="Published 3D scenes"
-            data-testid="viewer-scene-tabs"
-            className="flex flex-wrap items-center gap-1.5"
-          >
-            {publishedScenes.map((scene) => {
-              const isSelected = rawActiveScene?.id === scene.id;
-              return (
-                <button
-                  key={scene.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={isSelected}
-                  data-testid={`scene-tab-${scene.id}`}
-                  onClick={() => handleSelectScene(scene.id)}
-                  className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
-                    isSelected
-                      ? "border-cinema-accent bg-cinema-accent text-cinema-bg"
-                      : "border-cinema-border bg-cinema-surface text-cinema-muted hover:border-cinema-muted hover:text-cinema-text"
-                  }`}
-                >
-                  {scene.title}
-                </button>
-              );
-            })}
-          </div>
-        ) : null}
-      </div>
-
-      {/* Main 3D Viewport or Empty-Scene State */}
-      {publishedScenes.length === 0 ? (
-        <section
-          data-testid="viewer-empty-scenes-state"
-          className="flex flex-col items-center justify-center gap-3 rounded-xl border border-cinema-border bg-cinema-surface p-12 text-center"
-        >
-          <h2 className="text-base font-semibold text-cinema-text">
-            No Published 3D Scenes Yet
-          </h2>
-          <p className="max-w-md text-sm text-cinema-muted">
-            This location does not have any published 3D scenes available for viewing.
-          </p>
-          <div className="flex items-center gap-3">
-            <Link
-              href="/studio"
-              className="rounded-lg bg-cinema-accent px-4 py-2 text-xs font-semibold text-cinema-bg transition-colors hover:bg-cinema-accent-hover"
-            >
-              Upload in Studio
-            </Link>
-            <Link
-              href="/"
-              className="rounded-lg border border-cinema-border bg-cinema-elevated px-4 py-2 text-xs font-medium text-cinema-text hover:border-cinema-accent"
-            >
-              Browse Locations
-            </Link>
-          </div>
-        </section>
-      ) : !activeScene ? (
-        <section
-          role="alert"
-          data-testid="viewer-invalid-asset-state"
-          className="flex flex-col items-center justify-center gap-3 rounded-xl border border-red-500/40 bg-cinema-surface p-12 text-center"
-        >
-          <h2 className="text-base font-semibold text-red-400">
-            Scene Asset URL Blocked
-          </h2>
-          <p className="max-w-md text-sm text-cinema-muted">
-            The selected scene references an invalid or unsafe storage asset path.
-          </p>
-        </section>
-      ) : (
-        <div className="flex flex-col gap-3">
-          <div className="relative h-[62vh] min-h-[420px] w-full overflow-hidden rounded-xl border border-cinema-border bg-cinema-bg shadow-2xl">
-            <CanvasContainer
-              scene={activeScene}
-              resetTrigger={resetTrigger}
-              createSceneManager={createSceneManager}
-            />
-            <CompareOverlay
-              thumbnailUrl={location.thumbnail_url}
-              filmTitle={location.film_title}
-              locationName={location.name}
-            />
-          </div>
-
-          <TimelineHUD scene={activeScene} onResetCamera={handleResetCamera} />
-        </div>
-      )}
-
-      {/* Technical Metadata Bar */}
-      <section
-        aria-label="Scene technical metadata"
-        data-testid="viewer-metadata-panel"
-        className="grid grid-cols-2 gap-3 rounded-xl border border-cinema-border bg-cinema-surface p-4 sm:grid-cols-3 lg:grid-cols-5"
-      >
-        <div>
-          <dt className="text-[11px] uppercase tracking-wider text-cinema-muted">Film Title</dt>
-          <dd className="mt-1 text-sm font-medium text-cinema-text" data-testid="meta-film-title">
-            {location.film_title ?? "—"}
-          </dd>
-        </div>
-
-        <div>
-          <dt className="text-[11px] uppercase tracking-wider text-cinema-muted">
-            Coordinates (WGS84)
-          </dt>
-          <dd className="mt-1 font-mono text-xs text-cinema-text" data-testid="meta-coordinates">
-            {formatGeoCoordinates(location.location.lat, location.location.lon)}
-          </dd>
-        </div>
-
-        <div>
-          <dt className="text-[11px] uppercase tracking-wider text-cinema-muted">Triangles</dt>
-          <dd className="mt-1 font-mono text-xs text-cinema-text" data-testid="meta-triangles">
-            {rawActiveScene ? formatTriangleCount(rawActiveScene.triangle_count) : "—"}
-          </dd>
-        </div>
-
-        <div>
-          <dt className="text-[11px] uppercase tracking-wider text-cinema-muted">Asset Size</dt>
-          <dd className="mt-1 font-mono text-xs text-cinema-text" data-testid="meta-asset-size">
-            {rawActiveScene ? formatAssetSizeBytes(rawActiveScene.asset_size_bytes) : "—"}
-          </dd>
-        </div>
-
-        <div>
-          <dt className="text-[11px] uppercase tracking-wider text-cinema-muted">Bounding Box</dt>
-          <dd className="mt-1 font-mono text-xs text-cinema-text" data-testid="meta-bounding-box">
-            {rawActiveScene ? formatBoundingBox(rawActiveScene.bounding_box) : "—"}
-          </dd>
-        </div>
-      </section>
+      <CanvasContainer
+        scene={activeScene}
+        createSceneManager={createSceneManager}
+      />
+      <GameHUD
+        locationName={location.name}
+        scenes={publishedScenes}
+        activeSceneId={activeScene.id}
+        onSelectScene={handleSelectScene}
+      />
     </div>
   );
 }
