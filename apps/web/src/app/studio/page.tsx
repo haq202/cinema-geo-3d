@@ -40,6 +40,10 @@ const MAX_ERROR_LENGTH = 300;
 
 type JobSubmissionMode = "prompt" | "source";
 
+function hasGlbExtension(fileName: string): boolean {
+  return fileName.trim().toLowerCase().endsWith(".glb");
+}
+
 function isAbortError(error: unknown): boolean {
   return error instanceof Error && error.name === "AbortError";
 }
@@ -419,6 +423,11 @@ export default function StudioPage() {
 
       if (!sceneFile) {
         setSceneError("Select a binary .glb file to upload.");
+        return;
+      }
+
+      if (!hasGlbExtension(sceneFile.name)) {
+        setSceneError("Selected file must have a .glb extension.");
         return;
       }
 
@@ -884,6 +893,27 @@ export default function StudioPage() {
               />
             </label>
 
+            <div
+              data-testid="scene-walkable-node-guide"
+              className="rounded-lg border border-cinema-border/80 bg-cinema-bg/70 px-3 py-2 text-[11px] text-cinema-muted"
+            >
+              <p className="font-medium text-cinema-text">Walkable .glb Node Conventions</p>
+              <ul className="mt-1 space-y-0.5">
+                <li>
+                  <code className="font-mono text-cinema-accent">SPAWN_POINT</code> — player start
+                  position &amp; facing direction
+                </li>
+                <li>
+                  <code className="font-mono text-cinema-accent">COLLIDER_*</code> — invisible
+                  collision geometry
+                </li>
+                <li>
+                  <code className="font-mono text-cinema-accent">INTERACT_*</code> — [E]
+                  interaction &amp; fast-travel points
+                </li>
+              </ul>
+            </div>
+
             <label className="flex items-center gap-2 text-xs text-cinema-text">
               <input
                 type="checkbox"
@@ -908,14 +938,17 @@ export default function StudioPage() {
             {sceneSuccess ? (
               <div
                 data-testid="scene-form-success"
-                className="flex items-center justify-between gap-2 rounded-lg border border-emerald-500/40 bg-emerald-950/30 px-3 py-2 text-xs text-emerald-300"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-500/50 bg-emerald-950/40 px-3 py-2.5 text-xs text-emerald-200"
               >
-                <span>Uploaded {sceneSuccess.scene.title}</span>
+                <span>
+                  Uploaded <strong>{sceneSuccess.scene.title}</strong>
+                </span>
                 <Link
                   href={`/locations/${sceneSuccess.slug}`}
-                  className="font-semibold underline hover:text-emerald-200"
+                  data-testid="scene-success-viewer-link"
+                  className="inline-flex items-center gap-1 rounded-md bg-emerald-500/20 px-2.5 py-1 font-semibold text-emerald-200 ring-1 ring-emerald-400/50 transition-colors hover:bg-emerald-500/30"
                 >
-                  View 3D →
+                  Open 3D Viewer →
                 </Link>
               </div>
             ) : null}

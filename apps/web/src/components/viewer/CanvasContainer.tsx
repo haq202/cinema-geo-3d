@@ -97,6 +97,7 @@ export const CanvasContainer = forwardRef<CanvasContainerHandle, CanvasContainer
 
       let manager: SceneManager | null = null;
       let resizeObserver: ResizeObserver | null = null;
+      let unsubscribeStore: (() => void) | null = null;
 
       try {
         manager = createSceneManager({
@@ -107,6 +108,37 @@ export const CanvasContainer = forwardRef<CanvasContainerHandle, CanvasContainer
           onProgress: (progressPercent) => {
             useViewerStore.getState().setLoadProgress(clampProgressPercent(progressPercent));
           },
+          onSceneNodesParsed: (parsed) => {
+            const points = parsed.interactPoints.map((pt) => ({
+              id: pt.id,
+              nodeName: pt.nodeName,
+              label: pt.label,
+              position: [pt.position[0], pt.position[1], pt.position[2]] as [
+                number,
+                number,
+                number,
+              ],
+            }));
+            useViewerStore.getState().setInteractPoints(points);
+          },
+          onPointerLockChange: (locked) => {
+            const store = useViewerStore.getState();
+            if (store.isPointerLocked !== locked) {
+              store.setPointerLocked(locked);
+            }
+          },
+          onCameraModeChange: (mode) => {
+            const store = useViewerStore.getState();
+            if (store.cameraMode !== mode) {
+              store.setCameraMode(mode);
+            }
+          },
+          onNearbyInteractChange: (interactId) => {
+            const store = useViewerStore.getState();
+            if (store.nearbyInteractId !== interactId) {
+              store.setNearbyInteractId(interactId);
+            }
+          },
           onContextLost: () => {
             setContextLost(true);
           },
@@ -116,6 +148,29 @@ export const CanvasContainer = forwardRef<CanvasContainerHandle, CanvasContainer
         });
 
         sceneManagerRef.current = manager;
+
+        let prevActiveInteractId = useViewerStore.getState().activeInteractId;
+        let prevTeleportNonce = useViewerStore.getState().teleportRequest?.nonce ?? null;
+
+        unsubscribeStore = useViewerStore.subscribe((state) => {
+          if (!manager || manager.isDisposed) {
+            return;
+          }
+          if (state.activeInteractId !== prevActiveInteractId) {
+            const wasClosed = prevActiveInteractId === null;
+            prevActiveInteractId = state.activeInteractId;
+            if (wasClosed && state.activeInteractId !== null) {
+              manager.exitPointerLock();
+            }
+          }
+          const nextNonce = state.teleportRequest?.nonce ?? null;
+          if (nextNonce !== prevTeleportNonce) {
+            prevTeleportNonce = nextNonce;
+            if (state.teleportRequest) {
+              manager.teleportTo(state.teleportRequest.position);
+            }
+          }
+        });
 
         if (typeof ResizeObserver !== "undefined") {
           resizeObserver = new ResizeObserver((entries) => {
@@ -148,6 +203,10 @@ export const CanvasContainer = forwardRef<CanvasContainerHandle, CanvasContainer
       }
 
       return () => {
+        if (unsubscribeStore) {
+          unsubscribeStore();
+          unsubscribeStore = null;
+        }
         if (resizeObserver) {
           resizeObserver.disconnect();
           resizeObserver = null;

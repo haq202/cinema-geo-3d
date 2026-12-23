@@ -2,11 +2,25 @@ import { create } from "zustand";
 
 export type CompareMode = "off" | "split" | "overlay";
 export type ViewerLoadState = "idle" | "loading" | "ready" | "error";
+export type ViewerCameraMode = "first-person" | "third-person";
 
 export interface SelectedHit {
   meshName: string;
   point: [number, number, number];
   distance: number;
+}
+
+export interface ViewerInteractPoint {
+  id: string;
+  nodeName: string;
+  label: string;
+  position: [number, number, number];
+}
+
+export interface TeleportRequest {
+  position: [number, number, number];
+  interactId: string | null;
+  nonce: number;
 }
 
 export interface ViewerState {
@@ -23,6 +37,12 @@ export interface ViewerState {
   loadState: ViewerLoadState;
   loadProgress: number;
   errorMessage: string | null;
+  isPointerLocked: boolean;
+  cameraMode: ViewerCameraMode;
+  interactPoints: ViewerInteractPoint[];
+  nearbyInteractId: string | null;
+  activeInteractId: string | null;
+  teleportRequest: TeleportRequest | null;
 }
 
 export interface ViewerActions {
@@ -40,6 +60,16 @@ export interface ViewerActions {
   setLoadState: (loadState: ViewerLoadState, errorMessage?: string | null) => void;
   setLoadProgress: (progress: number) => void;
   setErrorMessage: (message: string | null) => void;
+  setPointerLocked: (isPointerLocked: boolean) => void;
+  setCameraMode: (cameraMode: ViewerCameraMode) => void;
+  setInteractPoints: (points: ViewerInteractPoint[]) => void;
+  setNearbyInteractId: (nearbyInteractId: string | null) => void;
+  openInteractPanel: (interactId?: string | null) => void;
+  closeInteractPanel: () => void;
+  requestTeleport: (
+    position: readonly [number, number, number],
+    interactId?: string | null,
+  ) => void;
   resetForScene: (sceneId?: string | null) => void;
   reset: () => void;
 }
@@ -67,7 +97,32 @@ export const INITIAL_VIEWER_STATE: ViewerState = {
   loadState: "idle",
   loadProgress: 0,
   errorMessage: null,
+  isPointerLocked: false,
+  cameraMode: "first-person",
+  interactPoints: [],
+  nearbyInteractId: null,
+  activeInteractId: null,
+  teleportRequest: null,
 };
+
+function sanitizePoint3(
+  point: readonly [number, number, number],
+): [number, number, number] {
+  return [
+    Number.isFinite(point[0]) ? point[0] : 0,
+    Number.isFinite(point[1]) ? point[1] : 0,
+    Number.isFinite(point[2]) ? point[2] : 0,
+  ];
+}
+
+function sanitizeInteractPoints(points: ViewerInteractPoint[]): ViewerInteractPoint[] {
+  return points.map((pt) => ({
+    id: String(pt.id),
+    nodeName: String(pt.nodeName),
+    label: String(pt.label),
+    position: sanitizePoint3(pt.position),
+  }));
+}
 
 function clampFinite(value: number, min: number, max: number, fallback: number): number {
   if (Number.isNaN(value)) {
@@ -165,6 +220,61 @@ export const useViewerStore = create<ViewerStore>((set) => ({
 
   setErrorMessage: (errorMessage) => set({ errorMessage }),
 
+  setPointerLocked: (isPointerLocked) =>
+    set((state) => {
+      const next = Boolean(isPointerLocked);
+      return state.isPointerLocked === next ? state : { isPointerLocked: next };
+    }),
+
+  setCameraMode: (cameraMode) =>
+    set((state) => (state.cameraMode === cameraMode ? state : { cameraMode })),
+
+  setInteractPoints: (points) =>
+    set((state) => {
+      const sanitized = sanitizeInteractPoints(points);
+      const validIds = new Set(sanitized.map((p) => p.id));
+      return {
+        interactPoints: sanitized,
+        nearbyInteractId:
+          state.nearbyInteractId && validIds.has(state.nearbyInteractId)
+            ? state.nearbyInteractId
+            : null,
+        activeInteractId:
+          state.activeInteractId && validIds.has(state.activeInteractId)
+            ? state.activeInteractId
+            : null,
+      };
+    }),
+
+  setNearbyInteractId: (nearbyInteractId) =>
+    set((state) =>
+      state.nearbyInteractId === nearbyInteractId ? state : { nearbyInteractId },
+    ),
+
+  openInteractPanel: (interactId) =>
+    set((state) => {
+      const targetId = interactId !== undefined ? interactId : state.nearbyInteractId;
+      if (!targetId) {
+        return state;
+      }
+      return state.activeInteractId === targetId ? state : { activeInteractId: targetId };
+    }),
+
+  closeInteractPanel: () =>
+    set((state) =>
+      state.activeInteractId === null ? state : { activeInteractId: null },
+    ),
+
+  requestTeleport: (position, interactId = null) =>
+    set((state) => ({
+      teleportRequest: {
+        position: sanitizePoint3(position),
+        interactId: interactId ?? null,
+        nonce: (state.teleportRequest?.nonce ?? 0) + 1,
+      },
+      activeInteractId: null,
+    })),
+
   resetForScene: (sceneId = null) =>
     set({
       activeSceneId: sceneId,
@@ -175,6 +285,12 @@ export const useViewerStore = create<ViewerStore>((set) => ({
       loadState: "idle",
       loadProgress: 0,
       errorMessage: null,
+      isPointerLocked: false,
+      cameraMode: "first-person",
+      interactPoints: [],
+      nearbyInteractId: null,
+      activeInteractId: null,
+      teleportRequest: null,
     }),
 
   reset: () => set({ ...INITIAL_VIEWER_STATE }),

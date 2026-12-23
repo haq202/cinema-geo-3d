@@ -29,6 +29,12 @@ function extractDataState(): ViewerState {
     loadState: state.loadState,
     loadProgress: state.loadProgress,
     errorMessage: state.errorMessage,
+    isPointerLocked: state.isPointerLocked,
+    cameraMode: state.cameraMode,
+    interactPoints: state.interactPoints,
+    nearbyInteractId: state.nearbyInteractId,
+    activeInteractId: state.activeInteractId,
+    teleportRequest: state.teleportRequest,
   };
 }
 
@@ -53,6 +59,12 @@ describe("viewerStore", () => {
       loadState: "idle",
       loadProgress: 0,
       errorMessage: null,
+      isPointerLocked: false,
+      cameraMode: "first-person",
+      interactPoints: [],
+      nearbyInteractId: null,
+      activeInteractId: null,
+      teleportRequest: null,
     });
   });
 
