@@ -172,6 +172,149 @@ services:
       - cinema_storage
     logging: *default-logging
 
+  pipeline-ai:
+    build:
+      context: ./pipeline-ai
+    restart: unless-stopped
+    mem_limit: 1g
+    cpus: "1.0"
+    security_opt:
+      - no-new-privileges:true
+    expose:
+      - "8000"
+    environment:
+      AI_PIPELINE_PORT: ${AI_PIPELINE_PORT:-8000}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3).status == 200 else 1)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    networks:
+      - cinema_ai
+    logging: *default-logging
+
+  api-server:
+    build:
+      context: .
+      dockerfile: apps/api-server/Dockerfile
+    restart: unless-stopped
+    mem_limit: 512m
+    cpus: "1.0"
+    security_opt:
+      - no-new-privileges:true
+    expose:
+      - "8080"
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?DATABASE_URL is required}
+      REDIS_URL: ${REDIS_URL:?REDIS_URL is required}
+      S3_ENDPOINT: ${S3_ENDPOINT:?S3_ENDPOINT is required}
+      S3_BUCKET: ${S3_BUCKET:?S3_BUCKET is required}
+      S3_REGION: ${S3_REGION:?S3_REGION is required}
+      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:?S3_ACCESS_KEY_ID is required}
+      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:?S3_SECRET_ACCESS_KEY is required}
+      S3_FORCE_PATH_STYLE: ${S3_FORCE_PATH_STYLE:-true}
+      API_HOST: 0.0.0.0
+      API_PORT: ${API_PORT:-8080}
+      MAX_UPLOAD_BYTES: ${MAX_UPLOAD_BYTES:-104857600}
+      RUST_LOG: ${RUST_LOG:-info}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/api/v1/health/ready"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    networks:
+      - cinema_db
+      - cinema_storage
+      - cinema_edge
+    logging: *default-logging
+
+  recon-worker:
+    build:
+      context: .
+      dockerfile: workers/recon-worker/Dockerfile
+    restart: unless-stopped
+    mem_limit: 512m
+    cpus: "1.0"
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?DATABASE_URL is required}
+      REDIS_URL: ${REDIS_URL:?REDIS_URL is required}
+      S3_ENDPOINT: ${S3_ENDPOINT:?S3_ENDPOINT is required}
+      S3_BUCKET: ${S3_BUCKET:?S3_BUCKET is required}
+      S3_REGION: ${S3_REGION:?S3_REGION is required}
+      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:?S3_ACCESS_KEY_ID is required}
+      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:?S3_SECRET_ACCESS_KEY is required}
+      S3_FORCE_PATH_STYLE: ${S3_FORCE_PATH_STYLE:-true}
+      AI_PIPELINE_URL: ${AI_PIPELINE_URL:?AI_PIPELINE_URL is required}
+      MAX_UPLOAD_BYTES: ${MAX_UPLOAD_BYTES:-104857600}
+      WORKER_QUEUE_KEY: ${WORKER_QUEUE_KEY:?WORKER_QUEUE_KEY is required}
+      WORKER_POLL_TIMEOUT_SECS: ${WORKER_POLL_TIMEOUT_SECS:?WORKER_POLL_TIMEOUT_SECS is required}
+      AI_PIPELINE_TIMEOUT_SECS: ${AI_PIPELINE_TIMEOUT_SECS:?AI_PIPELINE_TIMEOUT_SECS is required}
+      RUST_LOG: ${RUST_LOG:-info}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
+      pipeline-ai:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "grep -qa recon-worker /proc/1/cmdline"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    networks:
+      - cinema_db
+      - cinema_storage
+      - cinema_ai
+    logging: *default-logging
+
+  web:
+    build:
+      context: ./apps/web
+      args:
+        NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL:-/api/v1}
+        NEXT_PUBLIC_STORAGE_BASE_URL: ${NEXT_PUBLIC_STORAGE_BASE_URL:-/storage}
+    restart: unless-stopped
+    mem_limit: 512m
+    cpus: "0.5"
+    security_opt:
+      - no-new-privileges:true
+    expose:
+      - "3000"
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      HOSTNAME: 0.0.0.0
+      NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL:-/api/v1}
+      NEXT_PUBLIC_STORAGE_BASE_URL: ${NEXT_PUBLIC_STORAGE_BASE_URL:-/storage}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    networks:
+      - cinema_edge
+    logging: *default-logging
+
   gateway:
     image: nginx:alpine
     restart: unless-stopped
@@ -189,6 +332,10 @@ services:
         condition: service_healthy
       minio-init:
         condition: service_completed_successfully
+      api-server:
+        condition: service_healthy
+      web:
+        condition: service_healthy
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://127.0.0.1:80/healthz"]
       interval: 10s
@@ -215,6 +362,12 @@ services:
     depends_on:
       gateway:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD", "cloudflared", "--version"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
     networks:
       - cinema_edge
       - cinema_egress
@@ -225,6 +378,9 @@ networks:
     driver: bridge
     internal: true
   cinema_storage:
+    driver: bridge
+    internal: true
+  cinema_ai:
     driver: bridge
     internal: true
   cinema_edge:
