@@ -4,22 +4,24 @@ from __future__ import annotations
 
 import math
 import re
-from datetime import datetime
 from enum import Enum
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator, model_validator
 
 MAX_KEY_LENGTH = 512
 SOURCE_KEY_PREFIX = "staging/"
 OUTPUT_PREFIX_PREFIX = "public/"
 
-_FORBIDDEN_CHARS = re.compile(r"[\x00-\x20\x7f-\x9f\\]|\s")
-_URL_SCHEME = re.compile(r"^[A-Za-z][A-Za-z0-9+.\-]*:")
-_URL_MARKERS = ("http://", "https://", "file://", "ftp://", "data:")
+_ALLOWED_KEY = re.compile(r"[A-Za-z0-9._\-/]+")
 
 FiniteFloat = Annotated[float, Field(allow_inf_nan=False)]
+
+U32_MAX = 2**32 - 1
+U64_MAX = 2**64 - 1
+U64 = Annotated[int, Field(strict=True, ge=0, le=U64_MAX)]
+U32 = Annotated[int, Field(strict=True, ge=0, le=U32_MAX)]
 
 
 def validate_object_key(value: str, required_prefix: str) -> str:
@@ -28,17 +30,15 @@ def validate_object_key(value: str, required_prefix: str) -> str:
         raise ValueError("must not be empty")
     if len(value) > MAX_KEY_LENGTH:
         raise ValueError(f"must be at most {MAX_KEY_LENGTH} characters")
-    if _FORBIDDEN_CHARS.search(value):
-        raise ValueError("must not contain whitespace, control characters or backslashes")
-    lowered = value.lower()
-    if _URL_SCHEME.match(value) or any(marker in lowered for marker in _URL_MARKERS):
-        raise ValueError("must not contain a URL scheme")
+    if not _ALLOWED_KEY.fullmatch(value):
+        raise ValueError("must only contain ASCII letters, digits, '.', '_', '-' and '/'")
     if value.startswith("/"):
         raise ValueError("must not start with '/'")
-    if any(segment == ".." for segment in value.split("/")):
-        raise ValueError("must not contain '..' segments")
     if not value.startswith(required_prefix):
         raise ValueError(f"must start with '{required_prefix}'")
+    segments = value.split("/")
+    if any(segment in ("", ".", "..") for segment in segments):
+        raise ValueError("must not contain empty, '.' or '..' segments")
     return value
 
 
@@ -58,7 +58,7 @@ class ReconJobPayload(_StrictModel):
     scene_id: UUID
     source_object_key: str
     output_prefix: str
-    requested_at: datetime
+    requested_at: AwareDatetime
 
     @field_validator("source_object_key")
     @classmethod
@@ -87,12 +87,12 @@ class BoundingBox(_StrictModel):
 
 
 class AssetMetadata(_StrictModel):
-    byte_size: int = Field(ge=0)
-    triangle_count: int = Field(ge=0)
-    mesh_count: int = Field(ge=0)
-    node_count: int = Field(ge=0)
+    byte_size: U64
+    triangle_count: U64
+    mesh_count: U32
+    node_count: U32
     bounding_box: BoundingBox
-    glb_version: int = Field(ge=0)
+    glb_version: U32
 
 
 class HealthResponse(_StrictModel):

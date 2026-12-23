@@ -59,6 +59,16 @@ def test_rust_payload_round_trip():
         "data:text/plain;base64,AAAA",
         "staging/http://evil",
         "public/x.glb",
+        "staging/%2e%2e/x",
+        "staging/%2E%2E/x",
+        "staging/a%2fb",
+        "staging/a%5cb",
+        "staging/./x",
+        "staging//x",
+        "staging/a/",
+        "staging/",
+        "staging/\u200bx",
+        "staging/caf\u00e9.glb",
         "uploads/x.glb",
     ],
 )
@@ -69,7 +79,7 @@ def test_source_key_rejected(key):
 
 @pytest.mark.parametrize(
     "prefix",
-    ["", "staging/x", "/public/x", "public/../x", "public\\x", "https://x/public/", "public/a b", "p" * 600],
+    ["", "public/", "public//x", "public/./x", "public/%2e%2e/x", "public/\u200bx", "staging/x", "/public/x", "public/../x", "public\\x", "https://x/public/", "public/a b", "p" * 600],
 )
 def test_output_prefix_rejected(prefix):
     with pytest.raises(ValidationError):
@@ -140,3 +150,43 @@ def test_engine_and_responses():
         job_id="11111111-1111-4111-8111-111111111111", engine=PipelineEngine.PROCEDURAL, metadata=meta
     )
     assert json.loads(resp.model_dump_json())["engine"] == "procedural"
+
+
+def test_requested_at_requires_timezone():
+    with pytest.raises(ValidationError):
+        ReconJobPayload.model_validate(payload(requested_at="2026-01-02T03:04:05"))
+    ok = ReconJobPayload.model_validate(payload(requested_at="2026-01-02T03:04:05+07:00"))
+    assert ok.requested_at.tzinfo is not None
+
+
+_META = {
+    "byte_size": 1,
+    "triangle_count": 1,
+    "mesh_count": 1,
+    "node_count": 1,
+    "bounding_box": {"min": [0, 0, 0], "max": [1, 1, 1]},
+    "glb_version": 2,
+}
+
+
+@pytest.mark.parametrize(
+    "field,limit",
+    [
+        ("byte_size", 2**64 - 1),
+        ("triangle_count", 2**64 - 1),
+        ("mesh_count", 2**32 - 1),
+        ("node_count", 2**32 - 1),
+        ("glb_version", 2**32 - 1),
+    ],
+)
+def test_asset_metadata_integer_limits(field, limit):
+    assert getattr(AssetMetadata.model_validate({**_META, field: limit}), field) == limit
+    with pytest.raises(ValidationError):
+        AssetMetadata.model_validate({**_META, field: limit + 1})
+
+
+@pytest.mark.parametrize("field", ["byte_size", "triangle_count", "mesh_count", "node_count", "glb_version"])
+@pytest.mark.parametrize("bad", ["2", 2.0, True])
+def test_asset_metadata_rejects_non_int(field, bad):
+    with pytest.raises(ValidationError):
+        AssetMetadata.model_validate({**_META, field: bad})
