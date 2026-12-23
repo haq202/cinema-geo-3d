@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AnimationRig } from "@/engine/AnimationRig";
 import { AssetLoader, type LoadedAsset, type LoadAssetOptions } from "@/engine/AssetLoader";
 import type { LightingEnvironment } from "@/engine/LightingEnvironment";
+import type { CameraMode, PlayerController } from "@/engine/PlayerController";
 import type { PostProcessing } from "@/engine/PostProcessing";
 import type { RaycastHit, RaycastPicker } from "@/engine/RaycastPicker";
 import { RendererSetup } from "@/engine/RendererSetup";
@@ -96,6 +97,7 @@ function createMockSubsystems(disposalOrder?: string[]) {
   } as unknown as PostProcessing;
 
   const controls = {
+    enabled: true,
     target: new THREE.Vector3(),
     minDistance: 0,
     maxDistance: Infinity,
@@ -104,6 +106,22 @@ function createMockSubsystems(disposalOrder?: string[]) {
       disposalOrder?.push("controls");
     }),
   } as unknown as OrbitControls;
+
+  const playerController = {
+    isDisposed: false,
+    setColliders: vi.fn(),
+    clearColliders: vi.fn(),
+    setInteractPoints: vi.fn(),
+    spawnAt: vi.fn(),
+    teleportTo: vi.fn(),
+    exitPointerLock: vi.fn(),
+    setCameraMode: vi.fn(),
+    clearInputState: vi.fn(),
+    update: vi.fn(),
+    dispose: vi.fn(() => {
+      disposalOrder?.push("playerController");
+    }),
+  } as unknown as PlayerController;
 
   let hitHandler: ((hit: RaycastHit | null) => void) | undefined;
   const raycastPicker = {
@@ -124,6 +142,7 @@ function createMockSubsystems(disposalOrder?: string[]) {
     lightingEnvironment,
     postProcessing,
     controls,
+    playerController,
     raycastPicker,
   };
 }
@@ -209,6 +228,7 @@ describe("SceneManager", () => {
 
     const manager = new SceneManager({
       container,
+      controllerMode: "orbit",
       ...subs,
       animationRig,
     });
@@ -377,6 +397,7 @@ describe("SceneManager", () => {
 
     const manager = new SceneManager({
       container,
+      controllerMode: "orbit",
       ...subs,
       onLoadState: (state, err) => loadStates.push({ state, err }),
       onProgress: (pct) => progressValues.push(pct),
@@ -495,6 +516,7 @@ describe("SceneManager", () => {
 
     expect(disposalOrder).toEqual([
       "raycastPicker",
+      "playerController",
       "controls",
       "animationRig",
       "postProcessing",
@@ -620,6 +642,82 @@ describe("SceneManager", () => {
 
     manager.dispose();
     expect(manager.assetLoader.isDisposed).toBe(true);
+  });
+
+  it("defaults to PlayerController, spawns at SPAWN_POINT, updates with clamped delta, and forwards interaction hooks", async () => {
+    const raf = installFakeRaf();
+    const container = document.createElement("div");
+    const subs = createMockSubsystems();
+    const pointerLockEvents: boolean[] = [];
+    const cameraModeEvents: CameraMode[] = [];
+    const interactEvents: Array<string | null> = [];
+
+    const annotated = makeLoadedAsset("/storage/scenes/walkable.glb", [0, 0, 0]);
+    const spawn = new THREE.Object3D();
+    spawn.name = "SPAWN_POINT";
+    spawn.position.set(10, 1.7, -3);
+    spawn.rotation.y = Math.PI / 2;
+    const collider = new THREE.Mesh(
+      new THREE.BoxGeometry(20, 0.5, 20),
+      new THREE.MeshBasicMaterial(),
+    );
+    collider.name = "COLLIDER_Ground";
+    collider.position.set(0, -0.25, 0);
+    const interact = new THREE.Object3D();
+    interact.name = "INTERACT_courtyard_north";
+    interact.position.set(10, 1.6, -4);
+    annotated.asset.scene.add(spawn, collider, interact);
+
+    subs.assetLoader.load = vi.fn().mockResolvedValue(annotated.asset);
+
+    const manager = new SceneManager({
+      container,
+      rendererSetup: subs.rendererSetup,
+      assetLoader: subs.assetLoader,
+      lightingEnvironment: subs.lightingEnvironment,
+      postProcessing: subs.postProcessing,
+      controls: subs.controls,
+      raycastPicker: subs.raycastPicker,
+      onPointerLockChange: (locked) => pointerLockEvents.push(locked),
+      onCameraModeChange: (mode) => cameraModeEvents.push(mode),
+      onNearbyInteractChange: (id) => interactEvents.push(id),
+    });
+
+    expect(subs.controls.enabled).toBe(false);
+    expect(manager.playerController.isDisposed).toBe(false);
+
+    await manager.loadScene({
+      id: "walkable",
+      asset_url: "/storage/scenes/walkable.glb",
+    });
+
+    expect(manager.playerController.getBoundsTree()).not.toBeNull();
+    expect(manager.playerController.getPosition().x).toBeCloseTo(10, 4);
+    expect(manager.playerController.getPosition().y).toBeCloseTo(0, 4);
+    expect(manager.playerController.getPosition().z).toBeCloseTo(-3, 4);
+    expect(manager.playerController.getYaw()).toBeCloseTo(Math.PI / 2, 4);
+    expect(interactEvents).toEqual(["INTERACT_courtyard_north"]);
+
+    // Frame loop updates PlayerController with clamped delta <= 0.1s and never calls OrbitControls.update
+    const updateSpy = vi.spyOn(manager.playerController, "update");
+    raf.step(1000);
+    raf.step(6000);
+    expect(updateSpy).toHaveBeenLastCalledWith(MAX_DELTA_TIME_SEC);
+    expect(subs.controls.update).not.toHaveBeenCalled();
+
+    // Forwarded API methods
+    manager.setCameraMode("third-person");
+    expect(cameraModeEvents).toEqual(["third-person"]);
+
+    manager.teleportTo([0, 0, 0], 0);
+    expect(manager.playerController.getPosition().toArray()).toEqual([0, 0, 0]);
+    expect(interactEvents).toEqual(["INTERACT_courtyard_north", null]);
+
+    manager.exitPointerLock();
+    expect(pointerLockEvents).toEqual([]);
+
+    manager.dispose();
+    expect(manager.playerController.isDisposed).toBe(true);
   });
 
   it("contains zero React, Next.js, or Zustand imports across all src/engine files", () => {

@@ -1,0 +1,1233 @@
+import * as THREE from "three";
+import { MeshBVH } from "three-mesh-bvh";
+import { disposeObject3D } from "@/lib/dispose";
+import type { ParsedInteractPoint } from "./SceneNodeParser";
+
+export const CAPSULE_HEIGHT = 1.75;
+export const CAPSULE_RADIUS = 0.35;
+export const PLAYER_EYE_HEIGHT = 1.6;
+export const INTERACT_DISTANCE_M = 2.5;
+export const DEFAULT_WALK_SPEED = 4.5;
+export const DEFAULT_SPRINT_SPEED = 8.5;
+export const DEFAULT_JUMP_SPEED = 6.2;
+export const DEFAULT_GRAVITY = 20.0;
+export const DEFAULT_MOUSE_SENSITIVITY = 0.0022;
+export const MAX_PLAYER_PITCH_RAD = Math.PI / 2 - 0.05;
+export const MIN_GROUND_NORMAL_Y = 0.5;
+export const THIRD_PERSON_CAMERA_DISTANCE = 3.5;
+export const THIRD_PERSON_PIVOT_HEIGHT = 1.45;
+export const THIRD_PERSON_MIN_DISTANCE = 0.4;
+export const THIRD_PERSON_WALL_OFFSET = 0.25;
+export const MAX_PLAYER_DELTA_SEC = 0.1;
+
+const MAX_SUBSTEP_SEC = 1 / 60;
+const MAX_SUBSTEPS = 12;
+const COLLIDER_SOLVER_ITERATIONS = 4;
+const GROUND_STICK_DISTANCE = 0.2;
+const RETICLE_ALIGN_DOT_THRESHOLD = 0.75;
+const EPSILON = 1e-6;
+
+export type CameraMode = "first-person" | "third-person";
+
+export interface AvatarAssetInput {
+  scene: THREE.Object3D;
+  animations?: readonly THREE.AnimationClip[];
+}
+
+export interface PlayerControllerOptions {
+  scene: THREE.Scene;
+  camera: THREE.PerspectiveCamera;
+  domElement: HTMLElement;
+  initialMode?: CameraMode;
+  walkSpeed?: number;
+  sprintSpeed?: number;
+  jumpSpeed?: number;
+  gravity?: number;
+  mouseSensitivity?: number;
+  interactDistance?: number;
+  thirdPersonDistance?: number;
+  avatarAsset?: AvatarAssetInput | null;
+  onPointerLockChange?: (locked: boolean) => void;
+  onCameraModeChange?: (mode: CameraMode) => void;
+  onNearbyInteractChange?: (interactId: string | null) => void;
+}
+
+interface BuiltColliderBvh {
+  geometry: THREE.BufferGeometry;
+  boundsTree: MeshBVH;
+}
+
+interface ProceduralAvatarHandle {
+  root: THREE.Group;
+  mixer: THREE.AnimationMixer;
+  idleAction: THREE.AnimationAction;
+  walkAction: THREE.AnimationAction;
+}
+
+function clamp(value: number, min: number, max: number): number {
+  if (!Number.isFinite(value)) {
+    return min;
+  }
+  return Math.min(max, Math.max(min, value));
+}
+
+function toVector3(input: THREE.Vector3 | readonly [number, number, number]): THREE.Vector3 {
+  if (Array.isArray(input)) {
+    return new THREE.Vector3(
+      Number.isFinite(input[0]) ? input[0] : 0,
+      Number.isFinite(input[1]) ? input[1] : 0,
+      Number.isFinite(input[2]) ? input[2] : 0,
+    );
+  }
+  const vec = input as THREE.Vector3;
+  return new THREE.Vector3(
+    Number.isFinite(vec.x) ? vec.x : 0,
+    Number.isFinite(vec.y) ? vec.y : 0,
+    Number.isFinite(vec.z) ? vec.z : 0,
+  );
+}
+
+function isEditableElement(target: EventTarget | null): boolean {
+  if (!target || typeof target !== "object") {
+    return false;
+  }
+  const el = target as { tagName?: string; isContentEditable?: boolean };
+  if (el.isContentEditable) {
+    return true;
+  }
+  const tag = typeof el.tagName === "string" ? el.tagName.toUpperCase() : "";
+  return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
+}
+
+function countMeshTriangles(mesh: THREE.Mesh): number {
+  const geometry = mesh.geometry;
+  const posAttr = geometry?.attributes?.position;
+  if (!posAttr || posAttr.count <= 0) {
+    return 0;
+  }
+  const baseTriangles = geometry.index
+    ? Math.floor(geometry.index.count / 3)
+    : Math.floor(posAttr.count / 3);
+  if (baseTriangles <= 0) {
+    return 0;
+  }
+  const instanced = mesh as THREE.InstancedMesh;
+  if (instanced.isInstancedMesh) {
+    return baseTriangles * Math.max(0, instanced.count);
+  }
+  return baseTriangles;
+}
+
+/**
+ * Merges world-transformed triangles from all collider meshes into one static BufferGeometry
+ * and generates a `MeshBVH` boundsTree on it.
+ */
+function buildStaticColliderBvh(meshes: readonly THREE.Mesh[]): BuiltColliderBvh | null {
+  let totalTriangles = 0;
+  const validMeshes: THREE.Mesh[] = [];
+
+  for (const mesh of meshes) {
+    if (!mesh || !mesh.isMesh) {
+      continue;
+    }
+    const tris = countMeshTriangles(mesh);
+    if (tris > 0) {
+      validMeshes.push(mesh);
+      totalTriangles += tris;
+    }
+  }
+
+  if (totalTriangles === 0) {
+    return null;
+  }
+
+  const positions = new Float32Array(totalTriangles * 9);
+  const vA = new THREE.Vector3();
+  const vB = new THREE.Vector3();
+  const vC = new THREE.Vector3();
+  const instanceMatrix = new THREE.Matrix4();
+  const worldMatrix = new THREE.Matrix4();
+
+  let writeOffset = 0;
+
+  const appendGeometryWithMatrix = (
+    geometry: THREE.BufferGeometry,
+    matrix: THREE.Matrix4,
+  ): void => {
+    const posAttr = geometry.attributes.position;
+    if (!posAttr) {
+      return;
+    }
+    const indexAttr = geometry.index;
+    const triCount = indexAttr
+      ? Math.floor(indexAttr.count / 3)
+      : Math.floor(posAttr.count / 3);
+    const flipWinding = matrix.determinant() < 0;
+
+    for (let t = 0; t < triCount; t += 1) {
+      const i0 = indexAttr ? indexAttr.getX(t * 3) : t * 3;
+      const i1 = indexAttr ? indexAttr.getX(t * 3 + 1) : t * 3 + 1;
+      const i2 = indexAttr ? indexAttr.getX(t * 3 + 2) : t * 3 + 2;
+
+      vA.fromBufferAttribute(posAttr, i0).applyMatrix4(matrix);
+      vB.fromBufferAttribute(posAttr, i1).applyMatrix4(matrix);
+      vC.fromBufferAttribute(posAttr, i2).applyMatrix4(matrix);
+
+      if (flipWinding) {
+        const tmpX = vB.x;
+        const tmpY = vB.y;
+        const tmpZ = vB.z;
+        vB.copy(vC);
+        vC.set(tmpX, tmpY, tmpZ);
+      }
+
+      positions[writeOffset++] = vA.x;
+      positions[writeOffset++] = vA.y;
+      positions[writeOffset++] = vA.z;
+      positions[writeOffset++] = vB.x;
+      positions[writeOffset++] = vB.y;
+      positions[writeOffset++] = vB.z;
+      positions[writeOffset++] = vC.x;
+      positions[writeOffset++] = vC.y;
+      positions[writeOffset++] = vC.z;
+    }
+  };
+
+  for (const mesh of validMeshes) {
+    mesh.updateMatrixWorld(false);
+    const instanced = mesh as THREE.InstancedMesh;
+    if (instanced.isInstancedMesh) {
+      for (let i = 0; i < instanced.count; i += 1) {
+        instanced.getMatrixAt(i, instanceMatrix);
+        worldMatrix.multiplyMatrices(mesh.matrixWorld, instanceMatrix);
+        appendGeometryWithMatrix(mesh.geometry, worldMatrix);
+      }
+    } else {
+      appendGeometryWithMatrix(mesh.geometry, mesh.matrixWorld);
+    }
+  }
+
+  const mergedGeometry = new THREE.BufferGeometry();
+  mergedGeometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+  mergedGeometry.computeBoundingBox();
+  mergedGeometry.computeBoundingSphere();
+
+  const boundsTree = new MeshBVH(mergedGeometry);
+  mergedGeometry.boundsTree = boundsTree;
+
+  return { geometry: mergedGeometry, boundsTree };
+}
+
+function createProceduralAvatar(avatarAsset?: AvatarAssetInput | null): ProceduralAvatarHandle {
+  const root = new THREE.Group();
+  root.name = "PlayerAvatar";
+
+  if (avatarAsset?.scene) {
+    root.add(avatarAsset.scene);
+    const mixer = new THREE.AnimationMixer(avatarAsset.scene);
+    const clips = avatarAsset.animations ?? [];
+    const idleClip =
+      clips.find((clip) => /idle/i.test(clip.name)) ??
+      clips[0] ??
+      new THREE.AnimationClip("idle", 1, []);
+    const walkClip =
+      clips.find((clip) => /walk|run|move/i.test(clip.name)) ?? idleClip;
+    const idleAction = mixer.clipAction(idleClip);
+    const walkAction = mixer.clipAction(walkClip);
+    idleAction.play();
+    return { root, mixer, idleAction, walkAction };
+  }
+
+  const bodyMat = new THREE.MeshStandardMaterial({
+    color: 0x38bdf8,
+    roughness: 0.45,
+    metalness: 0.15,
+  });
+  const limbMat = new THREE.MeshStandardMaterial({
+    color: 0x1e293b,
+    roughness: 0.55,
+    metalness: 0.2,
+  });
+  const visorMat = new THREE.MeshStandardMaterial({
+    color: 0xf59e0b,
+    roughness: 0.25,
+    metalness: 0.3,
+  });
+
+  const bodyGroup = new THREE.Group();
+  bodyGroup.name = "AvatarBody";
+
+  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.54, 0.24), bodyMat);
+  torso.name = "AvatarTorso";
+  torso.position.set(0, 1.05, 0);
+
+  const head = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.28, 0.28), bodyMat);
+  head.name = "AvatarHead";
+  head.position.set(0, 1.52, 0);
+
+  const visor = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.08, 0.06), visorMat);
+  visor.name = "AvatarVisor";
+  visor.position.set(0, 1.54, -0.15);
+
+  const leftArmPivot = new THREE.Group();
+  leftArmPivot.name = "LeftArmPivot";
+  leftArmPivot.position.set(-0.28, 1.3, 0);
+  const leftArm = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.5, 0.11), limbMat);
+  leftArm.position.set(0, -0.23, 0);
+  leftArmPivot.add(leftArm);
+
+  const rightArmPivot = new THREE.Group();
+  rightArmPivot.name = "RightArmPivot";
+  rightArmPivot.position.set(0.28, 1.3, 0);
+  const rightArm = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.5, 0.11), limbMat);
+  rightArm.position.set(0, -0.23, 0);
+  rightArmPivot.add(rightArm);
+
+  const leftLegPivot = new THREE.Group();
+  leftLegPivot.name = "LeftLegPivot";
+  leftLegPivot.position.set(-0.11, 0.78, 0);
+  const leftLeg = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.78, 0.14), limbMat);
+  leftLeg.position.set(0, -0.39, 0);
+  leftLegPivot.add(leftLeg);
+
+  const rightLegPivot = new THREE.Group();
+  rightLegPivot.name = "RightLegPivot";
+  rightLegPivot.position.set(0.11, 0.78, 0);
+  const rightLeg = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.78, 0.14), limbMat);
+  rightLeg.position.set(0, -0.39, 0);
+  rightLegPivot.add(rightLeg);
+
+  bodyGroup.add(torso, head, visor, leftArmPivot, rightArmPivot, leftLegPivot, rightLegPivot);
+  root.add(bodyGroup);
+
+  const mixer = new THREE.AnimationMixer(root);
+
+  const idleClip = new THREE.AnimationClip("idle", 1.6, [
+    new THREE.NumberKeyframeTrack("AvatarBody.position[y]", [0, 0.8, 1.6], [0, 0.02, 0]),
+    new THREE.NumberKeyframeTrack("LeftLegPivot.rotation[x]", [0, 1.6], [0, 0]),
+    new THREE.NumberKeyframeTrack("RightLegPivot.rotation[x]", [0, 1.6], [0, 0]),
+    new THREE.NumberKeyframeTrack("LeftArmPivot.rotation[x]", [0, 1.6], [0, 0]),
+    new THREE.NumberKeyframeTrack("RightArmPivot.rotation[x]", [0, 1.6], [0, 0]),
+  ]);
+
+  const swing = 0.55;
+  const walkClip = new THREE.AnimationClip("walk", 0.8, [
+    new THREE.NumberKeyframeTrack(
+      "AvatarBody.position[y]",
+      [0, 0.2, 0.4, 0.6, 0.8],
+      [0, 0.03, 0, 0.03, 0],
+    ),
+    new THREE.NumberKeyframeTrack(
+      "LeftLegPivot.rotation[x]",
+      [0, 0.2, 0.4, 0.6, 0.8],
+      [0, swing, 0, -swing, 0],
+    ),
+    new THREE.NumberKeyframeTrack(
+      "RightLegPivot.rotation[x]",
+      [0, 0.2, 0.4, 0.6, 0.8],
+      [0, -swing, 0, swing, 0],
+    ),
+    new THREE.NumberKeyframeTrack(
+      "LeftArmPivot.rotation[x]",
+      [0, 0.2, 0.4, 0.6, 0.8],
+      [0, -swing * 0.75, 0, swing * 0.75, 0],
+    ),
+    new THREE.NumberKeyframeTrack(
+      "RightArmPivot.rotation[x]",
+      [0, 0.2, 0.4, 0.6, 0.8],
+      [0, swing * 0.75, 0, -swing * 0.75, 0],
+    ),
+  ]);
+
+  const idleAction = mixer.clipAction(idleClip);
+  const walkAction = mixer.clipAction(walkClip);
+  idleAction.play();
+
+  return { root, mixer, idleAction, walkAction };
+}
+
+/**
+ * Pure Three.js game-like character controller with Pointer Lock mouse-look,
+ * WASD/Shift/Space/V controls, static MeshBVH Capsule Collider physics,
+ * 1P/3P animated avatar mode, and 2.5m interaction proximity detection.
+ */
+export class PlayerController {
+  readonly capsuleHeight = CAPSULE_HEIGHT;
+  readonly capsuleRadius = CAPSULE_RADIUS;
+  readonly eyeHeight = PLAYER_EYE_HEIGHT;
+
+  private readonly scene: THREE.Scene;
+  private readonly camera: THREE.PerspectiveCamera;
+  private readonly domElement: HTMLElement;
+  private readonly walkSpeed: number;
+  private readonly sprintSpeed: number;
+  private readonly jumpSpeed: number;
+  private readonly gravity: number;
+  private readonly mouseSensitivity: number;
+  private readonly interactDistance: number;
+  private readonly thirdPersonDistance: number;
+
+  private onPointerLockChangeCallback?: (locked: boolean) => void;
+  private onCameraModeChangeCallback?: (mode: CameraMode) => void;
+  private onNearbyInteractChangeCallback?: (interactId: string | null) => void;
+
+  private colliderGeometry: THREE.BufferGeometry | null = null;
+  private boundsTree: MeshBVH | null = null;
+  private interactPoints: ParsedInteractPoint[] = [];
+  private lastNearbyInteractId: string | null = null;
+
+  private cameraMode: CameraMode;
+  private pointerLocked = false;
+  private grounded = false;
+  private disposed = false;
+
+  private yaw = 0;
+  private pitch = 0;
+  private readonly feetPosition = new THREE.Vector3(0, 0, 0);
+  private readonly velocity = new THREE.Vector3(0, 0, 0);
+
+  private readonly pressedKeys = new Set<string>();
+  private jumpQueued = false;
+  private isMovingHorizontally = false;
+  private isSprinting = false;
+
+  private readonly avatar: ProceduralAvatarHandle;
+  private avatarIsWalking = false;
+
+  // Pre-allocated scratch math objects to eliminate per-frame allocations
+  private readonly scratchSegment = new THREE.Line3();
+  private readonly scratchBox = new THREE.Box3();
+  private readonly scratchTriPoint = new THREE.Vector3();
+  private readonly scratchCapPoint = new THREE.Vector3();
+  private readonly scratchPushDelta = new THREE.Vector3();
+  private readonly scratchTriNormal = new THREE.Vector3();
+  private readonly scratchTriPlane = new THREE.Plane();
+  private readonly scratchSegCenter = new THREE.Vector3();
+  private readonly scratchForward = new THREE.Vector3();
+  private readonly scratchRight = new THREE.Vector3();
+  private readonly scratchMoveDir = new THREE.Vector3();
+  private readonly scratchEyePos = new THREE.Vector3();
+  private readonly scratchLookDir = new THREE.Vector3();
+  private readonly scratchPivot = new THREE.Vector3();
+  private readonly scratchEuler = new THREE.Euler(0, 0, 0, "YXZ");
+  private readonly scratchRay = new THREE.Ray();
+  private readonly scratchToPoint = new THREE.Vector3();
+
+  private readonly handleCanvasClick = (): void => {
+    if (this.disposed || this.pointerLocked) {
+      return;
+    }
+    this.requestPointerLock();
+  };
+
+  private readonly handlePointerLockChange = (): void => {
+    if (this.disposed) {
+      return;
+    }
+    const locked =
+      typeof document !== "undefined" && document.pointerLockElement === this.domElement;
+    if (locked !== this.pointerLocked) {
+      this.pointerLocked = locked;
+      this.onPointerLockChangeCallback?.(locked);
+    }
+  };
+
+  private readonly handlePointerLockError = (): void => {
+    if (this.disposed) {
+      return;
+    }
+    if (this.pointerLocked) {
+      this.pointerLocked = false;
+      this.onPointerLockChangeCallback?.(false);
+    }
+  };
+
+  private readonly handleMouseMove = (event: MouseEvent): void => {
+    if (this.disposed) {
+      return;
+    }
+    const isLocked =
+      this.pointerLocked ||
+      (typeof document !== "undefined" && document.pointerLockElement === this.domElement);
+    if (!isLocked) {
+      return;
+    }
+
+    const dx = Number.isFinite(event.movementX) ? event.movementX : 0;
+    const dy = Number.isFinite(event.movementY) ? event.movementY : 0;
+    if (dx === 0 && dy === 0) {
+      return;
+    }
+
+    this.yaw -= dx * this.mouseSensitivity;
+    this.pitch = clamp(
+      this.pitch - dy * this.mouseSensitivity,
+      -MAX_PLAYER_PITCH_RAD,
+      MAX_PLAYER_PITCH_RAD,
+    );
+    this.syncCameraAndAvatar();
+  };
+
+  private readonly handleKeyDown = (event: KeyboardEvent): void => {
+    if (this.disposed || isEditableElement(event.target)) {
+      return;
+    }
+
+    const token = this.normalizeKeyToken(event);
+    if (token) {
+      this.pressedKeys.add(token);
+      if (token === "jump" && !event.repeat) {
+        this.jumpQueued = true;
+      }
+    }
+
+    if (
+      (event.code === "KeyV" || event.key === "v" || event.key === "V") &&
+      !event.repeat &&
+      !event.ctrlKey &&
+      !event.metaKey &&
+      !event.altKey
+    ) {
+      this.toggleCameraMode();
+    }
+  };
+
+  private readonly handleKeyUp = (event: KeyboardEvent): void => {
+    if (this.disposed) {
+      return;
+    }
+    const token = this.normalizeKeyToken(event);
+    if (token) {
+      this.pressedKeys.delete(token);
+    }
+  };
+
+  private readonly handleWindowBlur = (): void => {
+    this.clearInputState();
+  };
+
+  constructor(options: PlayerControllerOptions) {
+    this.scene = options.scene;
+    this.camera = options.camera;
+    this.domElement = options.domElement;
+
+    this.walkSpeed = options.walkSpeed ?? DEFAULT_WALK_SPEED;
+    this.sprintSpeed = options.sprintSpeed ?? DEFAULT_SPRINT_SPEED;
+    this.jumpSpeed = options.jumpSpeed ?? DEFAULT_JUMP_SPEED;
+    this.gravity = options.gravity ?? DEFAULT_GRAVITY;
+    this.mouseSensitivity = options.mouseSensitivity ?? DEFAULT_MOUSE_SENSITIVITY;
+    this.interactDistance = options.interactDistance ?? INTERACT_DISTANCE_M;
+    this.thirdPersonDistance = options.thirdPersonDistance ?? THIRD_PERSON_CAMERA_DISTANCE;
+
+    this.onPointerLockChangeCallback = options.onPointerLockChange;
+    this.onCameraModeChangeCallback = options.onCameraModeChange;
+    this.onNearbyInteractChangeCallback = options.onNearbyInteractChange;
+
+    this.cameraMode = options.initialMode ?? "first-person";
+    this.avatar = createProceduralAvatar(options.avatarAsset);
+    this.avatar.root.visible = this.cameraMode === "third-person";
+    this.scene.add(this.avatar.root);
+
+    this.domElement.addEventListener("click", this.handleCanvasClick);
+    if (typeof document !== "undefined") {
+      document.addEventListener("pointerlockchange", this.handlePointerLockChange);
+      document.addEventListener("pointerlockerror", this.handlePointerLockError);
+      document.addEventListener("mousemove", this.handleMouseMove);
+    }
+    if (typeof window !== "undefined") {
+      window.addEventListener("keydown", this.handleKeyDown);
+      window.addEventListener("keyup", this.handleKeyUp);
+      window.addEventListener("blur", this.handleWindowBlur);
+    }
+
+    this.syncCameraAndAvatar();
+  }
+
+  get isDisposed(): boolean {
+    return this.disposed;
+  }
+
+  get isGrounded(): boolean {
+    return this.grounded;
+  }
+
+  get isPointerLocked(): boolean {
+    return this.pointerLocked;
+  }
+
+  getCameraMode(): CameraMode {
+    return this.cameraMode;
+  }
+
+  getBoundsTree(): MeshBVH | null {
+    return this.boundsTree;
+  }
+
+  getColliderGeometry(): THREE.BufferGeometry | null {
+    return this.colliderGeometry;
+  }
+
+  getAvatarRoot(): THREE.Group {
+    return this.avatar.root;
+  }
+
+  getAnimationMixer(): THREE.AnimationMixer {
+    return this.avatar.mixer;
+  }
+
+  getPosition(target: THREE.Vector3 = new THREE.Vector3()): THREE.Vector3 {
+    return target.copy(this.feetPosition);
+  }
+
+  getEyePosition(target: THREE.Vector3 = new THREE.Vector3()): THREE.Vector3 {
+    return target.set(
+      this.feetPosition.x,
+      this.feetPosition.y + this.eyeHeight,
+      this.feetPosition.z,
+    );
+  }
+
+  getYaw(): number {
+    return this.yaw;
+  }
+
+  getPitch(): number {
+    return this.pitch;
+  }
+
+  getNearbyInteractId(): string | null {
+    return this.lastNearbyInteractId;
+  }
+
+  requestPointerLock(): void {
+    if (this.disposed) {
+      return;
+    }
+    const fn = this.domElement.requestPointerLock as
+      | (() => Promise<void> | void)
+      | undefined;
+    if (typeof fn !== "function") {
+      return;
+    }
+    try {
+      const result = fn.call(this.domElement);
+      if (result && typeof (result as Promise<void>).catch === "function") {
+        (result as Promise<void>).catch(() => {
+          // Ignore browser gesture/lock rejections
+        });
+      }
+    } catch {
+      // Ignore environments that disallow Pointer Lock
+    }
+  }
+
+  exitPointerLock(): void {
+    if (this.disposed) {
+      return;
+    }
+    if (
+      typeof document !== "undefined" &&
+      document.pointerLockElement === this.domElement &&
+      typeof document.exitPointerLock === "function"
+    ) {
+      try {
+        document.exitPointerLock();
+      } catch {
+        // Ignore browser exitPointerLock errors
+      }
+    }
+    const stillLocked =
+      typeof document !== "undefined" && document.pointerLockElement === this.domElement;
+    if (this.pointerLocked && !stillLocked) {
+      this.pointerLocked = false;
+      this.onPointerLockChangeCallback?.(false);
+    }
+  }
+
+  setCameraMode(mode: CameraMode): void {
+    if (this.disposed || mode === this.cameraMode) {
+      return;
+    }
+    this.cameraMode = mode;
+    this.avatar.root.visible = mode === "third-person";
+    this.syncCameraAndAvatar();
+    this.onCameraModeChangeCallback?.(mode);
+  }
+
+  toggleCameraMode(): CameraMode {
+    const next: CameraMode =
+      this.cameraMode === "first-person" ? "third-person" : "first-person";
+    this.setCameraMode(next);
+    return this.cameraMode;
+  }
+
+  clearInputState(): void {
+    this.pressedKeys.clear();
+    this.jumpQueued = false;
+  }
+
+  setColliders(meshes: readonly THREE.Mesh[]): void {
+    if (this.disposed) {
+      return;
+    }
+    this.clearColliders();
+    const built = buildStaticColliderBvh(meshes);
+    if (built) {
+      this.colliderGeometry = built.geometry;
+      this.boundsTree = built.boundsTree;
+    }
+  }
+
+  clearColliders(): void {
+    if (this.colliderGeometry) {
+      if (typeof this.colliderGeometry.disposeBoundsTree === "function") {
+        this.colliderGeometry.disposeBoundsTree();
+      }
+      this.colliderGeometry.boundsTree = undefined;
+      this.colliderGeometry.dispose();
+      this.colliderGeometry = null;
+    }
+    this.boundsTree = null;
+  }
+
+  setInteractPoints(points: readonly ParsedInteractPoint[]): void {
+    if (this.disposed) {
+      return;
+    }
+    this.interactPoints = [...points];
+    this.updateNearbyInteract();
+  }
+
+  spawnAt(position: THREE.Vector3 | readonly [number, number, number], yaw = 0): void {
+    if (this.disposed) {
+      return;
+    }
+    this.placeAt(position, yaw);
+  }
+
+  teleportTo(position: THREE.Vector3 | readonly [number, number, number], yaw?: number): void {
+    if (this.disposed) {
+      return;
+    }
+    this.placeAt(position, yaw);
+  }
+
+  update(deltaSec: number): void {
+    if (this.disposed) {
+      return;
+    }
+    const clampedDelta = Number.isFinite(deltaSec)
+      ? Math.min(Math.max(0, deltaSec), MAX_PLAYER_DELTA_SEC)
+      : 0;
+
+    if (clampedDelta > 0) {
+      this.stepSimulation(clampedDelta);
+    }
+
+    this.updateAvatarAnimation(clampedDelta);
+    this.syncCameraAndAvatar();
+    this.updateNearbyInteract();
+  }
+
+  dispose(): void {
+    if (this.disposed) {
+      return;
+    }
+    this.disposed = true;
+
+    this.exitPointerLock();
+    this.clearInputState();
+
+    this.domElement.removeEventListener("click", this.handleCanvasClick);
+    if (typeof document !== "undefined") {
+      document.removeEventListener("pointerlockchange", this.handlePointerLockChange);
+      document.removeEventListener("pointerlockerror", this.handlePointerLockError);
+      document.removeEventListener("mousemove", this.handleMouseMove);
+    }
+    if (typeof window !== "undefined") {
+      window.removeEventListener("keydown", this.handleKeyDown);
+      window.removeEventListener("keyup", this.handleKeyUp);
+      window.removeEventListener("blur", this.handleWindowBlur);
+    }
+
+    this.clearColliders();
+
+    this.avatar.mixer.stopAllAction();
+    this.avatar.mixer.uncacheRoot(this.avatar.root);
+    if (this.avatar.root.parent) {
+      this.avatar.root.parent.remove(this.avatar.root);
+    }
+    disposeObject3D(this.avatar.root);
+
+    this.interactPoints = [];
+    this.lastNearbyInteractId = null;
+    this.onPointerLockChangeCallback = undefined;
+    this.onCameraModeChangeCallback = undefined;
+    this.onNearbyInteractChangeCallback = undefined;
+  }
+
+  private placeAt(
+    position: THREE.Vector3 | readonly [number, number, number],
+    yaw?: number,
+  ): void {
+    const target = toVector3(position);
+    const resolvedFeetY = this.resolveFeetHeightAt(target);
+    this.feetPosition.set(target.x, resolvedFeetY, target.z);
+    this.velocity.set(0, 0, 0);
+    this.jumpQueued = false;
+
+    if (yaw !== undefined && Number.isFinite(yaw)) {
+      this.yaw = yaw;
+      this.pitch = 0;
+    }
+
+    if (this.boundsTree) {
+      const hitGround = this.resolveCapsuleCollisions(false);
+      this.grounded = hitGround || this.checkGroundBelow(0.08);
+    } else {
+      this.grounded = false;
+    }
+
+    this.syncCameraAndAvatar();
+    this.updateNearbyInteract();
+  }
+
+  /**
+   * Resolves whether an authored spawn/interact coordinate sits at eye height (~1.6m above floor)
+   * or directly at floor level, preventing spawning under floors or falling excessively.
+   */
+  private resolveFeetHeightAt(target: THREE.Vector3): number {
+    if (!this.boundsTree) {
+      return target.y;
+    }
+
+    this.scratchRay.origin.set(target.x, target.y + 0.25, target.z);
+    this.scratchRay.direction.set(0, -1, 0);
+    const hit = this.boundsTree.raycastFirst(
+      this.scratchRay,
+      THREE.DoubleSide,
+      0.05,
+      this.eyeHeight + 0.75,
+    );
+    if (!hit) {
+      return target.y;
+    }
+
+    const floorY = this.scratchRay.origin.y - hit.distance;
+    const heightAboveFloor = target.y - floorY;
+    const isFloorLevel = heightAboveFloor >= -0.25 && heightAboveFloor <= 0.25;
+    const isEyeHeightLevel =
+      heightAboveFloor >= this.eyeHeight - 0.25 && heightAboveFloor <= this.eyeHeight + 0.2;
+    if (isFloorLevel || isEyeHeightLevel) {
+      return floorY;
+    }
+    return target.y;
+  }
+
+  private normalizeKeyToken(event: KeyboardEvent): string | null {
+    switch (event.code) {
+      case "KeyW":
+      case "ArrowUp":
+        return "forward";
+      case "KeyS":
+      case "ArrowDown":
+        return "backward";
+      case "KeyA":
+      case "ArrowLeft":
+        return "left";
+      case "KeyD":
+      case "ArrowRight":
+        return "right";
+      case "ShiftLeft":
+      case "ShiftRight":
+        return "sprint";
+      case "Space":
+        return "jump";
+      default:
+        break;
+    }
+
+    switch (event.key) {
+      case "w":
+      case "W":
+        return "forward";
+      case "s":
+      case "S":
+        return "backward";
+      case "a":
+      case "A":
+        return "left";
+      case "d":
+      case "D":
+        return "right";
+      case "Shift":
+        return "sprint";
+      case " ":
+        return "jump";
+      default:
+        return null;
+    }
+  }
+
+  private stepSimulation(deltaSec: number): void {
+    const moveForward =
+      (this.pressedKeys.has("forward") ? 1 : 0) - (this.pressedKeys.has("backward") ? 1 : 0);
+    const moveRight =
+      (this.pressedKeys.has("right") ? 1 : 0) - (this.pressedKeys.has("left") ? 1 : 0);
+
+    this.scratchForward.set(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
+    this.scratchRight.set(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
+
+    this.scratchMoveDir.set(0, 0, 0);
+    if (moveForward !== 0) {
+      this.scratchMoveDir.addScaledVector(this.scratchForward, moveForward);
+    }
+    if (moveRight !== 0) {
+      this.scratchMoveDir.addScaledVector(this.scratchRight, moveRight);
+    }
+
+    this.isMovingHorizontally = this.scratchMoveDir.lengthSq() > EPSILON;
+    if (this.isMovingHorizontally) {
+      this.scratchMoveDir.normalize();
+    }
+
+    this.isSprinting = this.isMovingHorizontally && this.pressedKeys.has("sprint");
+    const speed = this.isSprinting ? this.sprintSpeed : this.walkSpeed;
+
+    const totalHorizontalDist = this.isMovingHorizontally ? speed * deltaSec : 0;
+    const minSubstepsForTime = Math.ceil(deltaSec / MAX_SUBSTEP_SEC);
+    const minSubstepsForDist = Math.ceil(totalHorizontalDist / (this.capsuleRadius * 0.5));
+    const substeps = clamp(Math.max(1, minSubstepsForTime, minSubstepsForDist), 1, MAX_SUBSTEPS);
+    const stepDt = deltaSec / substeps;
+
+    for (let step = 0; step < substeps; step += 1) {
+      const wasGrounded = this.grounded;
+      let jumpedThisStep = false;
+
+      if (this.jumpQueued && this.grounded) {
+        this.velocity.y = this.jumpSpeed;
+        this.grounded = false;
+        jumpedThisStep = true;
+      }
+      this.jumpQueued = false;
+
+      if (this.boundsTree) {
+        this.velocity.y -= this.gravity * stepDt;
+      } else {
+        this.velocity.y = 0;
+      }
+
+      if (this.isMovingHorizontally) {
+        this.feetPosition.x += this.scratchMoveDir.x * speed * stepDt;
+        this.feetPosition.z += this.scratchMoveDir.z * speed * stepDt;
+      }
+      this.feetPosition.y += this.velocity.y * stepDt;
+
+      if (!this.boundsTree) {
+        continue;
+      }
+
+      let hitGround = this.resolveCapsuleCollisions(jumpedThisStep);
+
+      if (!hitGround && wasGrounded && !jumpedThisStep && this.velocity.y <= 0) {
+        if (this.stickToGround(GROUND_STICK_DISTANCE)) {
+          hitGround = true;
+          this.velocity.y = 0;
+        }
+      }
+
+      this.grounded = hitGround;
+    }
+  }
+
+  private resolveCapsuleCollisions(ignoreGroundClamp: boolean): boolean {
+    if (!this.boundsTree) {
+      return false;
+    }
+
+    let hitGround = false;
+    const r = this.capsuleRadius;
+    const h = this.capsuleHeight;
+
+    for (let iter = 0; iter < COLLIDER_SOLVER_ITERATIONS; iter += 1) {
+      this.scratchSegment.start.set(this.feetPosition.x, this.feetPosition.y + r, this.feetPosition.z);
+      this.scratchSegment.end.set(
+        this.feetPosition.x,
+        this.feetPosition.y + h - r,
+        this.feetPosition.z,
+      );
+
+      this.scratchBox.min.set(
+        this.feetPosition.x - r - 0.05,
+        this.feetPosition.y - 0.05,
+        this.feetPosition.z - r - 0.05,
+      );
+      this.scratchBox.max.set(
+        this.feetPosition.x + r + 0.05,
+        this.feetPosition.y + h + 0.05,
+        this.feetPosition.z + r + 0.05,
+      );
+
+      let pushedAny = false;
+
+      this.boundsTree.shapecast({
+        intersectsBounds: (box) => box.intersectsBox(this.scratchBox),
+        intersectsTriangle: (tri) => {
+          const dist = tri.closestPointToSegment(
+            this.scratchSegment,
+            this.scratchTriPoint,
+            this.scratchCapPoint,
+          );
+          if (dist >= r - EPSILON) {
+            return false;
+          }
+
+          let depth = r - dist;
+          if (dist > EPSILON) {
+            this.scratchPushDelta.subVectors(this.scratchCapPoint, this.scratchTriPoint).divideScalar(dist);
+          } else {
+            tri.getNormal(this.scratchTriNormal);
+            tri.getPlane(this.scratchTriPlane);
+            this.scratchSegCenter
+              .addVectors(this.scratchSegment.start, this.scratchSegment.end)
+              .multiplyScalar(0.5);
+            const planeDist = this.scratchTriPlane.distanceToPoint(this.scratchSegCenter);
+            this.scratchPushDelta.copy(this.scratchTriNormal);
+            if (planeDist < 0) {
+              this.scratchPushDelta.negate();
+            }
+            depth = Math.min(
+              r * 2,
+              r + Math.abs(this.scratchTriPlane.distanceToPoint(this.scratchSegment.start)),
+            );
+          }
+
+          // Prevent steep non-walkable walls from lifting the capsule upward
+          if (this.scratchPushDelta.y > 0 && this.scratchPushDelta.y < MIN_GROUND_NORMAL_Y) {
+            const horizLenSq =
+              this.scratchPushDelta.x * this.scratchPushDelta.x +
+              this.scratchPushDelta.z * this.scratchPushDelta.z;
+            if (horizLenSq > EPSILON) {
+              const invHoriz = 1 / Math.sqrt(horizLenSq);
+              this.scratchPushDelta.x *= invHoriz;
+              this.scratchPushDelta.y = 0;
+              this.scratchPushDelta.z *= invHoriz;
+            }
+          }
+
+          const pushX = this.scratchPushDelta.x * depth;
+          const pushY = this.scratchPushDelta.y * depth;
+          const pushZ = this.scratchPushDelta.z * depth;
+
+          this.feetPosition.x += pushX;
+          this.feetPosition.y += pushY;
+          this.feetPosition.z += pushZ;
+
+          this.scratchSegment.start.x += pushX;
+          this.scratchSegment.start.y += pushY;
+          this.scratchSegment.start.z += pushZ;
+          this.scratchSegment.end.x += pushX;
+          this.scratchSegment.end.y += pushY;
+          this.scratchSegment.end.z += pushZ;
+
+          if (this.scratchPushDelta.y >= MIN_GROUND_NORMAL_Y) {
+            hitGround = true;
+            if (!ignoreGroundClamp && this.velocity.y < 0) {
+              this.velocity.y = 0;
+            }
+          } else if (this.scratchPushDelta.y <= -MIN_GROUND_NORMAL_Y && this.velocity.y > 0) {
+            this.velocity.y = 0;
+          }
+
+          pushedAny = true;
+          return false;
+        },
+      });
+
+      if (!pushedAny) {
+        break;
+      }
+    }
+
+    return hitGround;
+  }
+
+  private checkGroundBelow(maxGap: number): boolean {
+    if (!this.boundsTree) {
+      return false;
+    }
+    const probeOffset = 0.25;
+    this.scratchRay.origin.set(
+      this.feetPosition.x,
+      this.feetPosition.y + probeOffset,
+      this.feetPosition.z,
+    );
+    this.scratchRay.direction.set(0, -1, 0);
+    const hit = this.boundsTree.raycastFirst(
+      this.scratchRay,
+      THREE.DoubleSide,
+      0.05,
+      probeOffset + maxGap,
+    );
+    if (!hit || !hit.face) {
+      return false;
+    }
+    return Math.abs(hit.face.normal.y) >= MIN_GROUND_NORMAL_Y;
+  }
+
+  private stickToGround(maxSnapDistance: number): boolean {
+    if (!this.boundsTree) {
+      return false;
+    }
+    const probeOffset = 0.25;
+    this.scratchRay.origin.set(
+      this.feetPosition.x,
+      this.feetPosition.y + probeOffset,
+      this.feetPosition.z,
+    );
+    this.scratchRay.direction.set(0, -1, 0);
+    const hit = this.boundsTree.raycastFirst(
+      this.scratchRay,
+      THREE.DoubleSide,
+      0.05,
+      probeOffset + maxSnapDistance,
+    );
+    if (!hit || !hit.face) {
+      return false;
+    }
+    if (Math.abs(hit.face.normal.y) < MIN_GROUND_NORMAL_Y) {
+      return false;
+    }
+    const groundY = this.scratchRay.origin.y - hit.distance;
+    const gap = this.feetPosition.y - groundY;
+    if (gap >= 0 && gap <= maxSnapDistance) {
+      this.feetPosition.y = groundY;
+      return true;
+    }
+    return false;
+  }
+
+  private updateAvatarAnimation(deltaSec: number): void {
+    const shouldWalk = this.isMovingHorizontally && this.grounded;
+    if (shouldWalk !== this.avatarIsWalking) {
+      this.avatarIsWalking = shouldWalk;
+      if (shouldWalk) {
+        this.avatar.idleAction.stop();
+        this.avatar.walkAction.reset().play();
+      } else {
+        this.avatar.walkAction.stop();
+        this.avatar.idleAction.reset().play();
+      }
+    }
+    if (shouldWalk) {
+      this.avatar.walkAction.timeScale = this.isSprinting ? 1.6 : 1.0;
+    }
+    if (this.cameraMode === "third-person" && deltaSec > 0) {
+      this.avatar.mixer.update(deltaSec);
+    }
+  }
+
+  private syncCameraAndAvatar(): void {
+    this.avatar.root.position.copy(this.feetPosition);
+    this.avatar.root.rotation.set(0, this.yaw, 0);
+    this.avatar.root.visible = this.cameraMode === "third-person";
+
+    this.scratchEuler.set(this.pitch, this.yaw, 0, "YXZ");
+    this.camera.rotation.copy(this.scratchEuler);
+
+    if (this.cameraMode === "first-person") {
+      this.camera.position.set(
+        this.feetPosition.x,
+        this.feetPosition.y + this.eyeHeight,
+        this.feetPosition.z,
+      );
+      return;
+    }
+
+    this.scratchPivot.set(
+      this.feetPosition.x,
+      this.feetPosition.y + THIRD_PERSON_PIVOT_HEIGHT,
+      this.feetPosition.z,
+    );
+    this.scratchLookDir.set(0, 0, -1).applyEuler(this.scratchEuler).normalize();
+
+    let effectiveDist = this.thirdPersonDistance;
+    if (this.boundsTree) {
+      this.scratchRay.origin.copy(this.scratchPivot);
+      this.scratchRay.direction.copy(this.scratchLookDir).negate();
+      const hit = this.boundsTree.raycastFirst(
+        this.scratchRay,
+        THREE.DoubleSide,
+        0.05,
+        this.thirdPersonDistance + THIRD_PERSON_WALL_OFFSET,
+      );
+      if (hit) {
+        effectiveDist = Math.max(
+          THIRD_PERSON_MIN_DISTANCE,
+          hit.distance - THIRD_PERSON_WALL_OFFSET,
+        );
+      }
+    }
+
+    this.camera.position
+      .copy(this.scratchPivot)
+      .addScaledVector(this.scratchLookDir, -effectiveDist);
+  }
+
+  private updateNearbyInteract(): void {
+    if (this.interactPoints.length === 0) {
+      if (this.lastNearbyInteractId !== null) {
+        this.lastNearbyInteractId = null;
+        this.onNearbyInteractChangeCallback?.(null);
+      }
+      return;
+    }
+
+    this.scratchEyePos.set(
+      this.feetPosition.x,
+      this.feetPosition.y + this.eyeHeight,
+      this.feetPosition.z,
+    );
+    this.scratchEuler.set(this.pitch, this.yaw, 0, "YXZ");
+    this.scratchLookDir.set(0, 0, -1).applyEuler(this.scratchEuler).normalize();
+
+    const maxDistSq = this.interactDistance * this.interactDistance;
+
+    let bestAimedId: string | null = null;
+    let bestAimedDot = RETICLE_ALIGN_DOT_THRESHOLD;
+    let bestClosestId: string | null = null;
+    let bestClosestDistSq = Infinity;
+
+    for (const point of this.interactPoints) {
+      this.scratchToPoint.subVectors(point.worldPosition, this.scratchEyePos);
+      const distSq = this.scratchToPoint.lengthSq();
+      if (distSq > maxDistSq) {
+        continue;
+      }
+
+      if (distSq < bestClosestDistSq) {
+        bestClosestDistSq = distSq;
+        bestClosestId = point.id;
+      }
+
+      if (distSq > EPSILON) {
+        const invDist = 1 / Math.sqrt(distSq);
+        const dot =
+          (this.scratchToPoint.x * this.scratchLookDir.x +
+            this.scratchToPoint.y * this.scratchLookDir.y +
+            this.scratchToPoint.z * this.scratchLookDir.z) *
+          invDist;
+        if (dot >= bestAimedDot) {
+          bestAimedDot = dot;
+          bestAimedId = point.id;
+        }
+      }
+    }
+
+    const detectedId = bestAimedId ?? bestClosestId;
+    if (detectedId !== this.lastNearbyInteractId) {
+      this.lastNearbyInteractId = detectedId;
+      this.onNearbyInteractChangeCallback?.(detectedId);
+    }
+  }
+}
