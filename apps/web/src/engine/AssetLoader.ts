@@ -345,7 +345,7 @@ export class AssetLoader {
       this.ktx2Loader = options.ktx2Loader ?? new KTX2Loader(options.loadingManager);
       this.ktx2Loader.setTranscoderPath(ktx2Path);
       if (options.renderer) {
-        this.ktx2Loader.detectSupport(options.renderer);
+        this.detectKtx2Support(options.renderer);
       }
       this.gltfLoader.setKTX2Loader(this.ktx2Loader);
     } else {
@@ -459,6 +459,7 @@ export class AssetLoader {
 
     this.abortPendingLoads();
 
+    this.gltfLoader.setDRACOLoader(null as unknown as DRACOLoader);
     this.gltfLoader.setKTX2Loader(null);
 
     if (this.dracoLoader) {

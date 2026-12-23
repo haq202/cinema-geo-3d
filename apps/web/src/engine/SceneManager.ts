@@ -8,6 +8,7 @@ import { LightingEnvironment } from "./LightingEnvironment";
 import { PostProcessing } from "./PostProcessing";
 import { RaycastPicker, type RaycastHit } from "./RaycastPicker";
 import { RendererSetup } from "./RendererSetup";
+import { parseSceneNodes, type ParsedSceneNodes } from "./SceneNodeParser";
 
 export const MAX_DELTA_TIME_SEC = 0.1;
 export const MAX_TIMELINE_EMIT_HZ = 15;
@@ -35,6 +36,8 @@ export interface SceneManagerOptions {
   renderer?: THREE.WebGLRenderer;
   rendererSetup?: RendererSetup;
   assetLoader?: AssetLoader;
+  dracoDecoderPath?: string;
+  ktx2TranscoderPath?: string;
   animationRig?: AnimationRig;
   lightingEnvironment?: LightingEnvironment;
   postProcessing?: PostProcessing;
@@ -45,6 +48,7 @@ export interface SceneManagerOptions {
   onHit?: (hit: RaycastHit | null) => void;
   onTimelineProgress?: (progress: number, isPlaying: boolean, durationSec: number) => void;
   onPlaybackChange?: (isPlaying: boolean) => void;
+  onSceneNodesParsed?: (parsed: ParsedSceneNodes) => void;
   onSceneLoaded?: (asset: LoadedAsset, scene: SceneLoadInput) => void;
   onContextLost?: (event: Event) => void;
   onContextRestored?: (event: Event) => void;
@@ -118,6 +122,7 @@ export class SceneManager {
     durationSec: number,
   ) => void;
   private onPlaybackChangeCallback?: (isPlaying: boolean) => void;
+  private onSceneNodesParsedCallback?: (parsed: ParsedSceneNodes) => void;
   private onSceneLoadedCallback?: (asset: LoadedAsset, scene: SceneLoadInput) => void;
   private onContextLostCallback?: (event: Event) => void;
   private onContextRestoredCallback?: (event: Event) => void;
@@ -125,6 +130,7 @@ export class SceneManager {
   private currentSceneId: string | null = null;
   private currentModelRoot: THREE.Object3D | null = null;
   private currentAsset: LoadedAsset | null = null;
+  private parsedSceneNodes: ParsedSceneNodes | null = null;
   private activeLoadAbortController: AbortController | null = null;
   private currentLoadToken = 0;
 
@@ -201,6 +207,7 @@ export class SceneManager {
     this.onHitCallback = options.onHit;
     this.onTimelineProgressCallback = options.onTimelineProgress;
     this.onPlaybackChangeCallback = options.onPlaybackChange;
+    this.onSceneNodesParsedCallback = options.onSceneNodesParsed;
     this.onSceneLoadedCallback = options.onSceneLoaded;
     this.onContextLostCallback = options.onContextLost;
     this.onContextRestoredCallback = options.onContextRestored;
@@ -243,7 +250,12 @@ export class SceneManager {
       options.assetLoader ??
       new AssetLoader({
         renderer: this.rendererSetup.renderer,
+        dracoDecoderPath: options.dracoDecoderPath,
+        ktx2TranscoderPath: options.ktx2TranscoderPath,
       });
+    if (options.assetLoader && typeof this.assetLoader.detectKtx2Support === "function") {
+      this.assetLoader.detectKtx2Support(this.rendererSetup.renderer);
+    }
 
     this.animationRig = options.animationRig ?? new AnimationRig();
 
@@ -302,6 +314,10 @@ export class SceneManager {
 
   getCurrentAsset(): LoadedAsset | null {
     return this.currentAsset;
+  }
+
+  getParsedSceneNodes(): ParsedSceneNodes | null {
+    return this.parsedSceneNodes;
   }
 
   start(): void {
@@ -370,6 +386,9 @@ export class SceneManager {
 
       this.clearCurrentModel();
 
+      const parsedNodes = parseSceneNodes(asset.scene);
+      this.parsedSceneNodes = parsedNodes;
+
       this.scene.add(asset.scene);
       this.currentModelRoot = asset.scene;
       this.currentAsset = asset;
@@ -395,6 +414,7 @@ export class SceneManager {
         this.animationRig.isPlaying,
         this.animationRig.getDurationSec(),
       );
+      this.onSceneNodesParsedCallback?.(parsedNodes);
       this.onLoadStateCallback?.("ready", null);
       this.onSceneLoadedCallback?.(asset, sceneInput);
 
@@ -570,6 +590,7 @@ export class SceneManager {
     this.onHitCallback = undefined;
     this.onTimelineProgressCallback = undefined;
     this.onPlaybackChangeCallback = undefined;
+    this.onSceneNodesParsedCallback = undefined;
     this.onSceneLoadedCallback = undefined;
     this.onContextLostCallback = undefined;
     this.onContextRestoredCallback = undefined;
@@ -609,6 +630,7 @@ export class SceneManager {
 
   private clearCurrentModel(): void {
     this.raycastPicker.clearTargets();
+    this.parsedSceneNodes = null;
     if (this.currentModelRoot) {
       if (this.currentModelRoot.parent) {
         this.currentModelRoot.parent.remove(this.currentModelRoot);
