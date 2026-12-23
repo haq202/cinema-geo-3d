@@ -5,6 +5,7 @@ import type { BoundingBox, SceneDto } from "@/lib/types";
 import { AnimationRig } from "./AnimationRig";
 import { AssetLoader, type LoadedAsset } from "./AssetLoader";
 import { LightingEnvironment } from "./LightingEnvironment";
+import { PlayerController, type CameraMode } from "./PlayerController";
 import { PostProcessing } from "./PostProcessing";
 import { RaycastPicker, type RaycastHit } from "./RaycastPicker";
 import { RendererSetup } from "./RendererSetup";
@@ -16,6 +17,7 @@ export const MIN_TIMELINE_EMIT_INTERVAL_MS = 1000 / MAX_TIMELINE_EMIT_HZ;
 export const DEFAULT_TIMELINE_EMIT_INTERVAL_MS = Math.ceil(MIN_TIMELINE_EMIT_INTERVAL_MS);
 
 export type SceneLoadState = "idle" | "loading" | "ready" | "error";
+export type SceneControllerMode = "player" | "orbit";
 
 export interface SceneLoadInput {
   id?: string;
@@ -28,6 +30,7 @@ export interface SceneManagerOptions {
   container: HTMLElement;
   autoStart?: boolean;
   timelineThrottleMs?: number;
+  controllerMode?: SceneControllerMode;
   fov?: number;
   near?: number;
   far?: number;
@@ -43,6 +46,7 @@ export interface SceneManagerOptions {
   postProcessing?: PostProcessing;
   raycastPicker?: RaycastPicker;
   controls?: OrbitControls;
+  playerController?: PlayerController;
   onLoadState?: (state: SceneLoadState, errorMessage?: string | null) => void;
   onProgress?: (progressPercent: number) => void;
   onHit?: (hit: RaycastHit | null) => void;
@@ -50,6 +54,9 @@ export interface SceneManagerOptions {
   onPlaybackChange?: (isPlaying: boolean) => void;
   onSceneNodesParsed?: (parsed: ParsedSceneNodes) => void;
   onSceneLoaded?: (asset: LoadedAsset, scene: SceneLoadInput) => void;
+  onPointerLockChange?: (locked: boolean) => void;
+  onCameraModeChange?: (mode: CameraMode) => void;
+  onNearbyInteractChange?: (interactId: string | null) => void;
   onContextLost?: (event: Event) => void;
   onContextRestored?: (event: Event) => void;
 }
@@ -109,7 +116,9 @@ export class SceneManager {
   readonly postProcessing: PostProcessing;
   readonly raycastPicker: RaycastPicker;
   readonly controls: OrbitControls;
+  readonly playerController: PlayerController;
 
+  private readonly controllerMode: SceneControllerMode;
   private readonly timelineThrottleMs: number;
   private readonly hasDocumentVisibilityListener: boolean;
 
@@ -124,6 +133,9 @@ export class SceneManager {
   private onPlaybackChangeCallback?: (isPlaying: boolean) => void;
   private onSceneNodesParsedCallback?: (parsed: ParsedSceneNodes) => void;
   private onSceneLoadedCallback?: (asset: LoadedAsset, scene: SceneLoadInput) => void;
+  private onPointerLockChangeCallback?: (locked: boolean) => void;
+  private onCameraModeChangeCallback?: (mode: CameraMode) => void;
+  private onNearbyInteractChangeCallback?: (interactId: string | null) => void;
   private onContextLostCallback?: (event: Event) => void;
   private onContextRestoredCallback?: (event: Event) => void;
 
@@ -179,6 +191,8 @@ export class SceneManager {
       if (!stillPlaying) {
         this.onPlaybackChangeCallback?.(false);
       }
+    } else if (this.controllerMode === "player") {
+      this.playerController.update(deltaSec);
     } else {
       this.controls.update();
     }
@@ -197,6 +211,7 @@ export class SceneManager {
       throw new Error("SceneManager requires a container HTMLElement");
     }
 
+    this.controllerMode = options.controllerMode ?? "player";
     const throttleCandidate = options.timelineThrottleMs ?? DEFAULT_TIMELINE_EMIT_INTERVAL_MS;
     this.timelineThrottleMs = Number.isFinite(throttleCandidate)
       ? Math.max(MIN_TIMELINE_EMIT_INTERVAL_MS, throttleCandidate)
@@ -209,6 +224,9 @@ export class SceneManager {
     this.onPlaybackChangeCallback = options.onPlaybackChange;
     this.onSceneNodesParsedCallback = options.onSceneNodesParsed;
     this.onSceneLoadedCallback = options.onSceneLoaded;
+    this.onPointerLockChangeCallback = options.onPointerLockChange;
+    this.onCameraModeChangeCallback = options.onCameraModeChange;
+    this.onNearbyInteractChangeCallback = options.onNearbyInteractChange;
     this.onContextLostCallback = options.onContextLost;
     this.onContextRestoredCallback = options.onContextRestored;
 
@@ -276,6 +294,20 @@ export class SceneManager {
       this.controls.enableDamping = true;
       this.controls.dampingFactor = 0.05;
     }
+    if (this.controllerMode === "player") {
+      this.controls.enabled = false;
+    }
+
+    this.playerController =
+      options.playerController ??
+      new PlayerController({
+        scene: this.scene,
+        camera: this.camera,
+        domElement: this.rendererSetup.domElement,
+        onPointerLockChange: (locked) => this.onPointerLockChangeCallback?.(locked),
+        onCameraModeChange: (mode) => this.onCameraModeChangeCallback?.(mode),
+        onNearbyInteractChange: (interactId) => this.onNearbyInteractChangeCallback?.(interactId),
+      });
 
     this.raycastPicker =
       options.raycastPicker ??
@@ -397,7 +429,20 @@ export class SceneManager {
       const frameBox = !asset.stats.boundingBox.isEmpty()
         ? asset.stats.boundingBox
         : toBox3FromDto(sceneInput.bounding_box);
-      this.frameCameraToBox3(frameBox);
+      if (this.controllerMode === "player") {
+        if (frameBox && !frameBox.isEmpty()) {
+          frameBox.getSize(this.scratchSize);
+          const maxDim = Math.max(this.scratchSize.x, this.scratchSize.y, this.scratchSize.z, 1);
+          this.camera.near = 0.05;
+          this.camera.far = Math.max(2000, maxDim * 20);
+          this.camera.updateProjectionMatrix();
+        }
+        this.playerController.setColliders(parsedNodes.colliderMeshes);
+        this.playerController.setInteractPoints(parsedNodes.interactPoints);
+        this.playerController.spawnAt(parsedNodes.spawnPoint.position, parsedNodes.spawnPoint.yaw);
+      } else {
+        this.frameCameraToBox3(frameBox);
+      }
 
       if (sceneInput.scene_config) {
         this.lightingEnvironment.applySceneConfig(
@@ -550,6 +595,30 @@ export class SceneManager {
     this.animationRig.setLoop(loop);
   }
 
+  teleportTo(
+    position: THREE.Vector3 | readonly [number, number, number],
+    yaw?: number,
+  ): void {
+    if (this.disposed) {
+      return;
+    }
+    this.playerController.teleportTo(position, yaw);
+  }
+
+  exitPointerLock(): void {
+    if (this.disposed) {
+      return;
+    }
+    this.playerController.exitPointerLock();
+  }
+
+  setCameraMode(mode: CameraMode): void {
+    if (this.disposed) {
+      return;
+    }
+    this.playerController.setCameraMode(mode);
+  }
+
   resize(width?: number, height?: number): void {
     if (this.disposed) {
       return;
@@ -573,6 +642,7 @@ export class SceneManager {
     }
 
     this.raycastPicker.dispose();
+    this.playerController.dispose();
     this.controls.dispose();
     this.animationRig.dispose();
     this.postProcessing.dispose();
@@ -592,6 +662,9 @@ export class SceneManager {
     this.onPlaybackChangeCallback = undefined;
     this.onSceneNodesParsedCallback = undefined;
     this.onSceneLoadedCallback = undefined;
+    this.onPointerLockChangeCallback = undefined;
+    this.onCameraModeChangeCallback = undefined;
+    this.onNearbyInteractChangeCallback = undefined;
     this.onContextLostCallback = undefined;
     this.onContextRestoredCallback = undefined;
   }
@@ -613,6 +686,7 @@ export class SceneManager {
   private pauseLoopForVisibility(): void {
     this.cancelScheduledFrame();
     this.lastTimestampMs = null;
+    this.playerController.clearInputState();
     if (this.animationRig.isPlaying) {
       this.animationRig.pause();
       this.onPlaybackChangeCallback?.(false);
@@ -630,6 +704,8 @@ export class SceneManager {
 
   private clearCurrentModel(): void {
     this.raycastPicker.clearTargets();
+    this.playerController.clearColliders();
+    this.playerController.setInteractPoints([]);
     this.parsedSceneNodes = null;
     if (this.currentModelRoot) {
       if (this.currentModelRoot.parent) {
