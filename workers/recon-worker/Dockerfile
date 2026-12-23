@@ -1,7 +1,11 @@
 # syntax=docker/dockerfile:1
 
-FROM rust:1.85-slim-bookworm AS builder
+FROM rust:1.95-slim-bookworm AS builder
 WORKDIR /app
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends cmake pkg-config build-essential \
+    && rm -rf /var/lib/apt/lists/*
 
 COPY Cargo.toml Cargo.lock ./
 COPY crates ./crates
@@ -20,7 +24,7 @@ RUN apt-get update \
 
 WORKDIR /app
 
-COPY --from=builder --chown=appuser:appuser /app/target/release/recon-worker /usr/local/bin/recon-worker
+COPY --from=builder --chmod=0555 /app/target/release/recon-worker /usr/local/bin/recon-worker
 
 ENV RUST_LOG=info
 
