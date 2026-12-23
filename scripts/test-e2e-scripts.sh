@@ -167,8 +167,11 @@ main() {
   assert_ok "infra/nginx/nginx.conf.template sets limit_req_status 429" \
     grep -q 'limit_req_status 429' "$nginx_template"
 
-  assert_ok "infra/nginx/nginx.conf.template references CORS_ALLOWED_ORIGIN" \
-    grep -qF '${CORS_ALLOWED_ORIGIN}' "$nginx_template"
+  assert_ok "infra/nginx/nginx.conf.template sets map_hash_bucket_size 512" \
+    grep -qE '^[[:space:]]*map_hash_bucket_size[[:space:]]+512;' "$nginx_template"
+
+  assert_ok "infra/nginx/nginx.conf.template references CORS_PRIMARY_MAP_RULE" \
+    grep -qF '${CORS_PRIMARY_MAP_RULE}' "$nginx_template"
 
   assert_ok "infra/nginx/nginx.conf.template references CORS_TRYCLOUDFLARE_MAP_RULE" \
     grep -qF '${CORS_TRYCLOUDFLARE_MAP_RULE}' "$nginx_template"
@@ -182,15 +185,71 @@ main() {
     grep -q 'CORS_ALLOWED_ORIGIN:' <<< "$gateway_block"
   assert_ok "docker-compose.yml wires CORS_ALLOW_TRYCLOUDFLARE_DEV into gateway" \
     grep -q 'CORS_ALLOW_TRYCLOUDFLARE_DEV:' <<< "$gateway_block"
+  assert_ok "docker-compose.yml computes CORS_PRIMARY_MAP_RULE in gateway" \
+    grep -q 'CORS_PRIMARY_MAP_RULE' <<< "$gateway_block"
+  assert_ok "docker-compose.yml enforces max length check on CORS_ALLOWED_ORIGIN" \
+    grep -qE '\-gt 270' <<< "$gateway_block"
+
+  render_cors_nginx_conf() {
+    local origin="$1"
+    local dev_flag="$2"
+    local out_file="$3"
+    local nl cr origin_lower primary_rule trycloudflare_rule
+
+    nl="$(printf '\n_')"
+    nl="${nl%_}"
+    cr="$(printf '\r')"
+    case "$origin" in
+      ""|*"$nl"*|*"$cr"*|*" "*|*"	"*|*"*"*|*";"*|*"\""*|*"'"*|*"\\"*|*"$"*)
+        return 1
+        ;;
+    esac
+    if (( ${#origin} > 270 )); then
+      return 1
+    fi
+    if ! printf '%s\n' "$origin" | grep -Eq '^https?://[A-Za-z0-9.-]+(:[0-9]{1,5})?$'; then
+      return 1
+    fi
+
+    origin_lower="$(printf '%s' "$origin" | tr '[:upper:]' '[:lower:]')"
+    case "$origin_lower" in
+      "http://localhost"|"http://localhost:3000")
+        primary_rule='# primary CORS_ALLOWED_ORIGIN already covered by loopback entries'
+        ;;
+      *)
+        primary_rule='"'"$origin"'" $http_origin;'
+        ;;
+    esac
+
+    case "$dev_flag" in
+      true)
+        trycloudflare_rule='~^https://[a-z0-9-]+\.trycloudflare\.com$ $http_origin;'
+        ;;
+      false)
+        trycloudflare_rule='# trycloudflare.com dev origin disabled (CORS_ALLOW_TRYCLOUDFLARE_DEV=false)'
+        ;;
+      *)
+        return 1
+        ;;
+    esac
+
+    CORS_PRIMARY_MAP_RULE="$primary_rule" \
+    CORS_TRYCLOUDFLARE_MAP_RULE="$trycloudflare_rule" \
+      envsubst '${CORS_PRIMARY_MAP_RULE} ${CORS_TRYCLOUDFLARE_MAP_RULE}' < "$nginx_template" > "$out_file"
+  }
 
   if command -v envsubst >/dev/null 2>&1; then
     local rendered_false="${TEST_TMP_DIR}/nginx-false.conf"
     local rendered_true="${TEST_TMP_DIR}/nginx-true.conf"
+    local rendered_loopback="${TEST_TMP_DIR}/nginx-loopback.conf"
+    local rendered_loopback_upper="${TEST_TMP_DIR}/nginx-loopback-upper.conf"
+    local rendered_long="${TEST_TMP_DIR}/nginx-long.conf"
+    local rendered_bad="${TEST_TMP_DIR}/nginx-bad.conf"
+    local long_origin="https://some-random-four-word-slug.trycloudflare.com"
+    local overlong_origin="https://$(printf 'a%.0s' {1..265}).com"
 
-    CORS_ALLOWED_ORIGIN="https://app.example.com" \
-    CORS_TRYCLOUDFLARE_MAP_RULE='# trycloudflare.com dev origin disabled (CORS_ALLOW_TRYCLOUDFLARE_DEV=false)' \
-      envsubst '${CORS_ALLOWED_ORIGIN} ${CORS_TRYCLOUDFLARE_MAP_RULE}' < "$nginx_template" > "$rendered_false"
-
+    assert_ok "CORS renderer accepts standard origin (dev=false)" \
+      render_cors_nginx_conf "https://app.example.com" "false" "$rendered_false"
     assert_ok "rendered nginx.conf (dev=false) contains CORS_ALLOWED_ORIGIN" \
       grep -qF '"https://app.example.com"' "$rendered_false"
     assert_fail "rendered nginx.conf (dev=false) does not enable trycloudflare regex" \
@@ -198,23 +257,62 @@ main() {
     assert_fail "rendered nginx.conf (dev=false) has no unrendered CORS placeholders" \
       grep -qE '\$\{CORS_' "$rendered_false"
 
-    CORS_ALLOWED_ORIGIN="https://app.example.com" \
-    CORS_TRYCLOUDFLARE_MAP_RULE='~^https://[a-z0-9-]+\.trycloudflare\.com$ $http_origin;' \
-      envsubst '${CORS_ALLOWED_ORIGIN} ${CORS_TRYCLOUDFLARE_MAP_RULE}' < "$nginx_template" > "$rendered_true"
-
+    assert_ok "CORS renderer accepts standard origin (dev=true)" \
+      render_cors_nginx_conf "https://app.example.com" "true" "$rendered_true"
     assert_ok "rendered nginx.conf (dev=true) enables strict trycloudflare regex" \
       grep -qF '~^https://[a-z0-9-]+\.trycloudflare\.com$ $http_origin;' "$rendered_true"
 
+    assert_ok "CORS renderer accepts loopback origin http://localhost:3000" \
+      render_cors_nginx_conf "http://localhost:3000" "false" "$rendered_loopback"
+    assert_ok "rendered loopback nginx.conf has single http://localhost:3000 map entry" \
+      test "$(grep -cF '"http://localhost:3000"' "$rendered_loopback")" -eq 1
+
+    assert_ok "CORS renderer accepts case-insensitive loopback origin http://LOCALHOST:3000" \
+      render_cors_nginx_conf "http://LOCALHOST:3000" "false" "$rendered_loopback_upper"
+    assert_fail "rendered case-insensitive loopback nginx.conf omits duplicate uppercase entry" \
+      grep -qF '"http://LOCALHOST:3000"' "$rendered_loopback_upper"
+
+    assert_ok "CORS renderer accepts >= 52-char origin (${#long_origin} chars)" \
+      render_cors_nginx_conf "$long_origin" "false" "$rendered_long"
+    assert_ok "rendered long-origin nginx.conf contains 52-char origin" \
+      grep -qF "\"${long_origin}\"" "$rendered_long"
+
+    assert_fail "CORS validator rejects wildcard origin" \
+      render_cors_nginx_conf 'https://*.example.com' "false" "$rendered_bad"
+    assert_fail "CORS validator rejects newline in origin" \
+      render_cors_nginx_conf $'https://app.example.com\nfoo' "false" "$rendered_bad"
+    assert_fail "CORS validator rejects semicolon in origin" \
+      render_cors_nginx_conf 'https://app.example.com;return 200' "false" "$rendered_bad"
+    assert_fail "CORS validator rejects double quote in origin" \
+      render_cors_nginx_conf 'https://app.example.com"foo' "false" "$rendered_bad"
+    assert_fail "CORS validator rejects single quote in origin" \
+      render_cors_nginx_conf "https://app.example.com'foo" "false" "$rendered_bad"
+    assert_fail "CORS validator rejects space in origin" \
+      render_cors_nginx_conf 'https://app.example.com foo' "false" "$rendered_bad"
+    assert_fail "CORS validator rejects over-length (>270 char) origin" \
+      render_cors_nginx_conf "$overlong_origin" "false" "$rendered_bad"
+
     if command -v nginx >/dev/null 2>&1; then
-      local local_check_conf="${TEST_TMP_DIR}/nginx-local-check.conf"
-      sed -e "s|/etc/nginx/|${nginx_dir}/|g" -e '/^user /d' "$rendered_false" > "$local_check_conf"
-      assert_ok "rendered nginx.conf passes local nginx -t" \
-        nginx -t -c "$local_check_conf" -p "$TEST_TMP_DIR"
+      local local_etc_nginx="${TEST_TMP_DIR}/etc-nginx"
+      cp -R "$nginx_dir" "$local_etc_nginx"
+      sed -i.bak "s|/etc/nginx/|${local_etc_nginx}/|g" "${local_etc_nginx}/conf.d/default.conf"
+      rm -f "${local_etc_nginx}/conf.d/default.conf.bak"
+
+      local case_name src_conf local_check_conf
+      for case_name in false true loopback long; do
+        src_conf="${TEST_TMP_DIR}/nginx-${case_name}.conf"
+        local_check_conf="${TEST_TMP_DIR}/nginx-local-${case_name}.conf"
+        sed -e "s|/etc/nginx/|${local_etc_nginx}/|g" -e '/^user /d' "$src_conf" > "$local_check_conf"
+        assert_ok "rendered nginx.conf (${case_name}) passes local nginx -t" \
+          nginx -t -c "$local_check_conf" -p "$TEST_TMP_DIR"
+      done
     elif command -v docker >/dev/null 2>&1 && docker image inspect nginx:alpine >/dev/null 2>&1; then
-      assert_ok "rendered nginx.conf (dev=false) passes nginx -t in nginx:alpine" \
-        docker run --rm --entrypoint nginx -v "${nginx_dir}:/etc/nginx:ro" -v "${rendered_false}:/tmp/nginx.conf:ro" nginx:alpine -t -c /tmp/nginx.conf
-      assert_ok "rendered nginx.conf (dev=true) passes nginx -t in nginx:alpine" \
-        docker run --rm --entrypoint nginx -v "${nginx_dir}:/etc/nginx:ro" -v "${rendered_true}:/tmp/nginx.conf:ro" nginx:alpine -t -c /tmp/nginx.conf
+      local case_name src_conf
+      for case_name in false true loopback long; do
+        src_conf="${TEST_TMP_DIR}/nginx-${case_name}.conf"
+        assert_ok "rendered nginx.conf (${case_name}) passes nginx -t in nginx:alpine" \
+          docker run --rm --entrypoint nginx -v "${nginx_dir}:/etc/nginx:ro" -v "${src_conf}:/tmp/nginx.conf:ro" nginx:alpine -t -c /tmp/nginx.conf
+      done
     fi
   fi
 
