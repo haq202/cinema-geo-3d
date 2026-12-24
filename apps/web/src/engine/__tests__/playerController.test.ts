@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   CAPSULE_HEIGHT,
   CAPSULE_RADIUS,
+  DEFAULT_AVATAR_URL,
   PLAYER_EYE_HEIGHT,
   PlayerController,
   type CameraMode,
@@ -14,6 +15,7 @@ import type { ParsedInteractPoint } from "@/engine/SceneNodeParser";
 
 function createTestHarness(options: {
   initialMode?: CameraMode;
+  avatarUrl?: string;
   onPointerLockChange?: (locked: boolean) => void;
   onCameraModeChange?: (mode: CameraMode) => void;
   onNearbyInteractChange?: (id: string | null) => void;
@@ -28,6 +30,7 @@ function createTestHarness(options: {
     camera,
     domElement,
     initialMode: options.initialMode,
+    avatarUrl: options.avatarUrl,
     onPointerLockChange: options.onPointerLockChange,
     onCameraModeChange: options.onCameraModeChange,
     onNearbyInteractChange: options.onNearbyInteractChange,
@@ -439,6 +442,180 @@ describe("PlayerController", () => {
     expect(nearbyEvents).toEqual(["INTERACT_lobby", null, "INTERACT_bridge"]);
 
     controller.dispose();
+  });
+
+  it("loads default /models/pochacco-avatar.glb, crossFades Idle/Walk/Run by speed, toggles 1P/3P visibility, and disposes GLB resources", async () => {
+    const glbPath = path.resolve(__dirname, "../../../public/models/pochacco-avatar.glb");
+    const glbBytes = new Uint8Array(fs.readFileSync(glbPath));
+    const arrayBuffer = new ArrayBuffer(glbBytes.byteLength);
+    new Uint8Array(arrayBuffer).set(glbBytes);
+
+    const fetchSpy = vi.fn(async (input: RequestInfo | URL) => {
+      expect(String(input)).toBe(DEFAULT_AVATAR_URL);
+      return new Response(arrayBuffer, { status: 200 });
+    });
+    vi.stubGlobal("fetch", fetchSpy);
+
+    const { controller, scene } = createTestHarness({ initialMode: "third-person" });
+    controller.setColliders([makeFloorMesh(80, 80, 0)]);
+    controller.spawnAt([0, 0, 0], 0);
+
+    // Wait for default Pochacco GLB to finish loading and swap in
+    await controller.whenAvatarLoaded();
+
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    const avatarRoot = controller.getAvatarRoot();
+    expect(scene.children).toContain(avatarRoot);
+    expect(avatarRoot.visible).toBe(true);
+    expect(avatarRoot.getObjectByName("PochaccoRoot")).toBeDefined();
+    expect(avatarRoot.getObjectByName("Nose")?.position.z).toBeLessThan(0);
+
+    const glbBox = new THREE.Box3().setFromObject(avatarRoot);
+    expect(glbBox.min.y).toBeCloseTo(0, 2);
+    expect(glbBox.max.y - glbBox.min.y).toBeCloseTo(1.35, 2);
+
+    // First-person hides avatar mesh; Third-person reveals it
+    controller.setCameraMode("first-person");
+    expect(avatarRoot.visible).toBe(false);
+    controller.setCameraMode("third-person");
+    expect(avatarRoot.visible).toBe(true);
+
+    // Spy on AnimationAction.crossFadeTo via controller actions
+    const {
+      idle: idleAction,
+      walk: walkAction,
+      run: runAction,
+    } = controller.getAvatarActions();
+    expect(idleAction.getClip().name).toBe("Idle");
+    expect(walkAction.getClip().name).toBe("Walk");
+    expect(runAction.getClip().name).toBe("Run");
+
+    const idleCrossFadeSpy = vi.spyOn(idleAction, "crossFadeTo");
+    const walkCrossFadeSpy = vi.spyOn(walkAction, "crossFadeTo");
+    const runCrossFadeSpy = vi.spyOn(runAction, "crossFadeTo");
+
+    expect(controller.getAvatarAnimationState()).toBe("idle");
+
+    // Walk with W
+    window.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyW" }));
+    stepFrames(controller, 10, 1 / 60);
+    expect(controller.getAvatarAnimationState()).toBe("walk");
+    expect(idleCrossFadeSpy).toHaveBeenCalledWith(walkAction, expect.any(Number), false);
+
+    // Sprint with Shift + W -> crossFades Walk -> Run
+    window.dispatchEvent(new KeyboardEvent("keydown", { code: "ShiftLeft" }));
+    stepFrames(controller, 10, 1 / 60);
+    expect(controller.getAvatarAnimationState()).toBe("run");
+    expect(walkCrossFadeSpy).toHaveBeenCalledWith(runAction, expect.any(Number), false);
+
+    // Stop moving -> crossFades Run -> Idle
+    window.dispatchEvent(new KeyboardEvent("keyup", { code: "KeyW" }));
+    window.dispatchEvent(new KeyboardEvent("keyup", { code: "ShiftLeft" }));
+    stepFrames(controller, 10, 1 / 60);
+    expect(controller.getAvatarAnimationState()).toBe("idle");
+    expect(runCrossFadeSpy).toHaveBeenCalledWith(idleAction, expect.any(Number), false);
+
+    // Dispose tears down all GLB geometries & materials
+    const disposeSpies: Array<ReturnType<typeof vi.spyOn>> = [];
+    avatarRoot.traverse((obj) => {
+      const mesh = obj as THREE.Mesh;
+      if (mesh.isMesh) {
+        disposeSpies.push(vi.spyOn(mesh.geometry, "dispose"));
+        const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+        for (const mat of mats) {
+          disposeSpies.push(vi.spyOn(mat, "dispose"));
+        }
+      }
+    });
+    expect(disposeSpies.length).toBeGreaterThan(0);
+
+    controller.dispose();
+    expect(scene.children).not.toContain(avatarRoot);
+    for (const spy of disposeSpies) {
+      expect(spy).toHaveBeenCalledTimes(1);
+    }
+    vi.unstubAllGlobals();
+  });
+
+  it("retains procedural fallback avatar and animates cleanly when default GLB load fails", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("Not Found", { status: 404 })),
+    );
+
+    const { controller } = createTestHarness({ initialMode: "third-person" });
+    controller.setColliders([makeFloorMesh(40, 40, 0)]);
+    controller.spawnAt([0, 0, 0], 0);
+
+    await controller.whenAvatarLoaded();
+
+    const avatarRoot = controller.getAvatarRoot();
+    expect(avatarRoot.getObjectByName("ProceduralAvatar")).toBeDefined();
+    expect(controller.getAvatarAnimationState()).toBe("idle");
+
+    window.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyW" }));
+    stepFrames(controller, 5, 1 / 60);
+    expect(controller.getAvatarAnimationState()).toBe("walk");
+
+    window.dispatchEvent(new KeyboardEvent("keydown", { code: "ShiftLeft" }));
+    stepFrames(controller, 5, 1 / 60);
+    expect(controller.getAvatarAnimationState()).toBe("run");
+
+    window.dispatchEvent(new KeyboardEvent("keyup", { code: "KeyW" }));
+    window.dispatchEvent(new KeyboardEvent("keyup", { code: "ShiftLeft" }));
+    controller.dispose();
+    vi.unstubAllGlobals();
+  });
+
+  it("retains procedural fallback avatar and animates cleanly when GLB returns invalid bytes", async () => {
+    const invalidBytes = new Uint8Array([0x50, 0x4b, 0x03, 0x04, 0x00, 0x01, 0x02, 0x03]);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(invalidBytes, { status: 200 })),
+    );
+
+    const { controller } = createTestHarness({ initialMode: "third-person" });
+    controller.setColliders([makeFloorMesh(40, 40, 0)]);
+    controller.spawnAt([0, 0, 0], 0);
+
+    await controller.whenAvatarLoaded();
+
+    const avatarRoot = controller.getAvatarRoot();
+    expect(avatarRoot.getObjectByName("ProceduralAvatar")).toBeDefined();
+    expect(controller.getAvatarAnimationState()).toBe("idle");
+
+    window.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyW" }));
+    stepFrames(controller, 5, 1 / 60);
+    expect(controller.getAvatarAnimationState()).toBe("walk");
+
+    window.dispatchEvent(new KeyboardEvent("keyup", { code: "KeyW" }));
+    controller.dispose();
+    vi.unstubAllGlobals();
+  });
+
+  it("rejects unsafe avatar URLs without calling fetch and retains procedural fallback", async () => {
+    const unsafeUrls = [
+      "https://evil.example/avatar.glb",
+      "//evil.example/avatar.glb",
+      "/models/../secret.glb",
+      "javascript:alert(1)",
+    ];
+
+    for (const unsafeUrl of unsafeUrls) {
+      const fetchSpy = vi.fn();
+      vi.stubGlobal("fetch", fetchSpy);
+
+      const { controller } = createTestHarness({
+        initialMode: "third-person",
+        avatarUrl: unsafeUrl,
+      });
+      await controller.whenAvatarLoaded();
+
+      expect(fetchSpy).not.toHaveBeenCalled();
+      expect(controller.getAvatarRoot().getObjectByName("ProceduralAvatar")).toBeDefined();
+      controller.dispose();
+      vi.unstubAllGlobals();
+    }
   });
 
   it("contains zero React, Next.js, or Zustand imports in PlayerController.ts", () => {

@@ -1,5 +1,7 @@
 import * as THREE from "three";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshBVH } from "three-mesh-bvh";
+import { DEFAULT_MAX_GLB_BYTES, validateGlbBuffer } from "@/lib/api";
 import { disposeObject3D } from "@/lib/dispose";
 import type { ParsedInteractPoint } from "./SceneNodeParser";
 
@@ -19,6 +21,8 @@ export const THIRD_PERSON_PIVOT_HEIGHT = 1.45;
 export const THIRD_PERSON_MIN_DISTANCE = 0.4;
 export const THIRD_PERSON_WALL_OFFSET = 0.25;
 export const MAX_PLAYER_DELTA_SEC = 0.1;
+export const DEFAULT_AVATAR_URL = "/models/pochacco-avatar.glb";
+export const AVATAR_CROSSFADE_SEC = 0.18;
 
 const MAX_SUBSTEP_SEC = 1 / 60;
 const MAX_SUBSTEPS = 12;
@@ -28,6 +32,7 @@ const RETICLE_ALIGN_DOT_THRESHOLD = 0.75;
 const EPSILON = 1e-6;
 
 export type CameraMode = "first-person" | "third-person";
+export type AvatarAnimState = "idle" | "walk" | "run";
 
 export interface AvatarAssetInput {
   scene: THREE.Object3D;
@@ -47,6 +52,7 @@ export interface PlayerControllerOptions {
   interactDistance?: number;
   thirdPersonDistance?: number;
   avatarAsset?: AvatarAssetInput | null;
+  avatarUrl?: string | null;
   onPointerLockChange?: (locked: boolean) => void;
   onCameraModeChange?: (mode: CameraMode) => void;
   onNearbyInteractChange?: (interactId: string | null) => void;
@@ -57,11 +63,13 @@ interface BuiltColliderBvh {
   boundsTree: MeshBVH;
 }
 
-interface ProceduralAvatarHandle {
-  root: THREE.Group;
+interface AvatarRigHandle {
+  contentRoot: THREE.Object3D;
   mixer: THREE.AnimationMixer;
   idleAction: THREE.AnimationAction;
   walkAction: THREE.AnimationAction;
+  runAction: THREE.AnimationAction;
+  hasDistinctRunClip: boolean;
 }
 
 function clamp(value: number, min: number, max: number): number {
@@ -218,25 +226,70 @@ function buildStaticColliderBvh(meshes: readonly THREE.Mesh[]): BuiltColliderBvh
   return { geometry: mergedGeometry, boundsTree };
 }
 
-function createProceduralAvatar(avatarAsset?: AvatarAssetInput | null): ProceduralAvatarHandle {
-  const root = new THREE.Group();
-  root.name = "PlayerAvatar";
-
-  if (avatarAsset?.scene) {
-    root.add(avatarAsset.scene);
-    const mixer = new THREE.AnimationMixer(avatarAsset.scene);
-    const clips = avatarAsset.animations ?? [];
-    const idleClip =
-      clips.find((clip) => /idle/i.test(clip.name)) ??
-      clips[0] ??
-      new THREE.AnimationClip("idle", 1, []);
-    const walkClip =
-      clips.find((clip) => /walk|run|move/i.test(clip.name)) ?? idleClip;
-    const idleAction = mixer.clipAction(idleClip);
-    const walkAction = mixer.clipAction(walkClip);
-    idleAction.play();
-    return { root, mixer, idleAction, walkAction };
+function isSafeRelativeAvatarUrl(url: string): boolean {
+  if (typeof url !== "string" || url.length === 0) {
+    return false;
   }
+  if (
+    /[\x00-\x1f\x7f]/.test(url) ||
+    url.includes("\\") ||
+    /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(url) ||
+    url.startsWith("//") ||
+    !url.startsWith("/")
+  ) {
+    return false;
+  }
+  const clean = url.split(/[?#]/, 1)[0] ?? url;
+  return !clean.split("/").some((seg) => seg === "." || seg === "..");
+}
+
+function getResourceBasePath(url: string): string {
+  const cleanPath = url.split(/[?#]/, 1)[0] ?? url;
+  const lastSlash = cleanPath.lastIndexOf("/");
+  return lastSlash < 0 ? "/" : cleanPath.slice(0, lastSlash + 1);
+}
+
+function createAvatarRigFromAsset(avatarAsset: AvatarAssetInput): AvatarRigHandle {
+  const contentRoot = avatarAsset.scene;
+  const mixer = new THREE.AnimationMixer(contentRoot);
+  const clips = avatarAsset.animations ?? [];
+
+  const idleClip =
+    clips.find((clip) => /^idle$/i.test(clip.name)) ??
+    clips.find((clip) => /idle/i.test(clip.name)) ??
+    clips[0] ??
+    new THREE.AnimationClip("Idle", 1, []);
+  const walkClip =
+    clips.find((clip) => /^walk$/i.test(clip.name)) ??
+    clips.find((clip) => /walk|move/i.test(clip.name)) ??
+    idleClip;
+  const runClip =
+    clips.find((clip) => /^run$/i.test(clip.name)) ??
+    clips.find((clip) => /run|sprint/i.test(clip.name)) ??
+    walkClip;
+
+  const idleAction = mixer.clipAction(idleClip);
+  const walkAction = mixer.clipAction(walkClip);
+  const runAction = mixer.clipAction(runClip);
+  idleAction.play();
+
+  return {
+    contentRoot,
+    mixer,
+    idleAction,
+    walkAction,
+    runAction,
+    hasDistinctRunClip: runClip !== walkClip,
+  };
+}
+
+function createProceduralAvatar(avatarAsset?: AvatarAssetInput | null): AvatarRigHandle {
+  if (avatarAsset?.scene) {
+    return createAvatarRigFromAsset(avatarAsset);
+  }
+
+  const contentRoot = new THREE.Group();
+  contentRoot.name = "ProceduralAvatar";
 
   const bodyMat = new THREE.MeshStandardMaterial({
     color: 0x38bdf8,
@@ -298,52 +351,92 @@ function createProceduralAvatar(avatarAsset?: AvatarAssetInput | null): Procedur
   rightLegPivot.add(rightLeg);
 
   bodyGroup.add(torso, head, visor, leftArmPivot, rightArmPivot, leftLegPivot, rightLegPivot);
-  root.add(bodyGroup);
+  contentRoot.add(bodyGroup);
 
-  const mixer = new THREE.AnimationMixer(root);
+  const mixer = new THREE.AnimationMixer(contentRoot);
 
-  const idleClip = new THREE.AnimationClip("idle", 1.6, [
+  const idleClip = new THREE.AnimationClip("Idle", 1.6, [
     new THREE.NumberKeyframeTrack("AvatarBody.position[y]", [0, 0.8, 1.6], [0, 0.02, 0]),
+    new THREE.NumberKeyframeTrack("AvatarBody.rotation[x]", [0, 1.6], [0, 0]),
     new THREE.NumberKeyframeTrack("LeftLegPivot.rotation[x]", [0, 1.6], [0, 0]),
     new THREE.NumberKeyframeTrack("RightLegPivot.rotation[x]", [0, 1.6], [0, 0]),
     new THREE.NumberKeyframeTrack("LeftArmPivot.rotation[x]", [0, 1.6], [0, 0]),
     new THREE.NumberKeyframeTrack("RightArmPivot.rotation[x]", [0, 1.6], [0, 0]),
   ]);
 
-  const swing = 0.55;
-  const walkClip = new THREE.AnimationClip("walk", 0.8, [
+  const walkSwing = 0.55;
+  const walkClip = new THREE.AnimationClip("Walk", 0.8, [
     new THREE.NumberKeyframeTrack(
       "AvatarBody.position[y]",
       [0, 0.2, 0.4, 0.6, 0.8],
       [0, 0.03, 0, 0.03, 0],
     ),
+    new THREE.NumberKeyframeTrack("AvatarBody.rotation[x]", [0, 0.8], [0, 0]),
     new THREE.NumberKeyframeTrack(
       "LeftLegPivot.rotation[x]",
       [0, 0.2, 0.4, 0.6, 0.8],
-      [0, swing, 0, -swing, 0],
+      [0, walkSwing, 0, -walkSwing, 0],
     ),
     new THREE.NumberKeyframeTrack(
       "RightLegPivot.rotation[x]",
       [0, 0.2, 0.4, 0.6, 0.8],
-      [0, -swing, 0, swing, 0],
+      [0, -walkSwing, 0, walkSwing, 0],
     ),
     new THREE.NumberKeyframeTrack(
       "LeftArmPivot.rotation[x]",
       [0, 0.2, 0.4, 0.6, 0.8],
-      [0, -swing * 0.75, 0, swing * 0.75, 0],
+      [0, -walkSwing * 0.75, 0, walkSwing * 0.75, 0],
     ),
     new THREE.NumberKeyframeTrack(
       "RightArmPivot.rotation[x]",
       [0, 0.2, 0.4, 0.6, 0.8],
-      [0, swing * 0.75, 0, -swing * 0.75, 0],
+      [0, walkSwing * 0.75, 0, -walkSwing * 0.75, 0],
+    ),
+  ]);
+
+  const runSwing = 0.85;
+  const runClip = new THREE.AnimationClip("Run", 0.5, [
+    new THREE.NumberKeyframeTrack(
+      "AvatarBody.position[y]",
+      [0, 0.125, 0.25, 0.375, 0.5],
+      [0, 0.045, 0, 0.045, 0],
+    ),
+    new THREE.NumberKeyframeTrack("AvatarBody.rotation[x]", [0, 0.5], [-0.14, -0.14]),
+    new THREE.NumberKeyframeTrack(
+      "LeftLegPivot.rotation[x]",
+      [0, 0.125, 0.25, 0.375, 0.5],
+      [0, runSwing, 0, -runSwing, 0],
+    ),
+    new THREE.NumberKeyframeTrack(
+      "RightLegPivot.rotation[x]",
+      [0, 0.125, 0.25, 0.375, 0.5],
+      [0, -runSwing, 0, runSwing, 0],
+    ),
+    new THREE.NumberKeyframeTrack(
+      "LeftArmPivot.rotation[x]",
+      [0, 0.125, 0.25, 0.375, 0.5],
+      [0, -runSwing * 0.85, 0, runSwing * 0.85, 0],
+    ),
+    new THREE.NumberKeyframeTrack(
+      "RightArmPivot.rotation[x]",
+      [0, 0.125, 0.25, 0.375, 0.5],
+      [0, runSwing * 0.85, 0, -runSwing * 0.85, 0],
     ),
   ]);
 
   const idleAction = mixer.clipAction(idleClip);
   const walkAction = mixer.clipAction(walkClip);
+  const runAction = mixer.clipAction(runClip);
   idleAction.play();
 
-  return { root, mixer, idleAction, walkAction };
+  return {
+    contentRoot,
+    mixer,
+    idleAction,
+    walkAction,
+    runAction,
+    hasDistinctRunClip: true,
+  };
 }
 
 /**
@@ -390,9 +483,13 @@ export class PlayerController {
   private jumpQueued = false;
   private isMovingHorizontally = false;
   private isSprinting = false;
+  private actualHorizontalSpeed = 0;
 
-  private readonly avatar: ProceduralAvatarHandle;
-  private avatarIsWalking = false;
+  private readonly avatarRoot: THREE.Group;
+  private avatar: AvatarRigHandle;
+  private avatarAnimState: AvatarAnimState = "idle";
+  private avatarLoadAbortController: AbortController | null = null;
+  private avatarLoadPromise: Promise<void> | null = null;
 
   // Pre-allocated scratch math objects to eliminate per-frame allocations
   private readonly scratchSegment = new THREE.Line3();
@@ -524,9 +621,17 @@ export class PlayerController {
     this.onNearbyInteractChangeCallback = options.onNearbyInteractChange;
 
     this.cameraMode = options.initialMode ?? "first-person";
+    this.avatarRoot = new THREE.Group();
+    this.avatarRoot.name = "PlayerAvatar";
     this.avatar = createProceduralAvatar(options.avatarAsset);
-    this.avatar.root.visible = this.cameraMode === "third-person";
-    this.scene.add(this.avatar.root);
+    this.avatarRoot.add(this.avatar.contentRoot);
+    this.avatarRoot.visible = this.cameraMode === "third-person";
+    this.scene.add(this.avatarRoot);
+
+    if (!options.avatarAsset?.scene && options.avatarUrl !== null) {
+      const targetUrl = options.avatarUrl ?? DEFAULT_AVATAR_URL;
+      this.avatarLoadPromise = this.loadDefaultAvatarAsync(targetUrl);
+    }
 
     this.domElement.addEventListener("click", this.handleCanvasClick);
     if (typeof document !== "undefined") {
@@ -568,11 +673,31 @@ export class PlayerController {
   }
 
   getAvatarRoot(): THREE.Group {
-    return this.avatar.root;
+    return this.avatarRoot;
   }
 
   getAnimationMixer(): THREE.AnimationMixer {
     return this.avatar.mixer;
+  }
+
+  getAvatarActions(): {
+    idle: THREE.AnimationAction;
+    walk: THREE.AnimationAction;
+    run: THREE.AnimationAction;
+  } {
+    return {
+      idle: this.avatar.idleAction,
+      walk: this.avatar.walkAction,
+      run: this.avatar.runAction,
+    };
+  }
+
+  getAvatarAnimationState(): AvatarAnimState {
+    return this.avatarAnimState;
+  }
+
+  whenAvatarLoaded(): Promise<void> {
+    return this.avatarLoadPromise ?? Promise.resolve();
   }
 
   getPosition(target: THREE.Vector3 = new THREE.Vector3()): THREE.Vector3 {
@@ -649,7 +774,20 @@ export class PlayerController {
       return;
     }
     this.cameraMode = mode;
-    this.avatar.root.visible = mode === "third-person";
+    this.avatarRoot.visible = mode === "third-person";
+    if (mode === "third-person") {
+      const active = this.getAvatarAction(this.avatarAnimState);
+      for (const candidate of [this.avatar.idleAction, this.avatar.walkAction, this.avatar.runAction]) {
+        if (candidate !== active) {
+          candidate.stop();
+        }
+      }
+      active.enabled = true;
+      active.stopFading();
+      active.setEffectiveWeight(1);
+      active.play();
+      this.avatar.mixer.update(0);
+    }
     this.syncCameraAndAvatar();
     this.onCameraModeChangeCallback?.(mode);
   }
@@ -664,6 +802,9 @@ export class PlayerController {
   clearInputState(): void {
     this.pressedKeys.clear();
     this.jumpQueued = false;
+    this.isMovingHorizontally = false;
+    this.isSprinting = false;
+    this.actualHorizontalSpeed = 0;
   }
 
   setColliders(meshes: readonly THREE.Mesh[]): void {
@@ -752,12 +893,18 @@ export class PlayerController {
 
     this.clearColliders();
 
-    this.avatar.mixer.stopAllAction();
-    this.avatar.mixer.uncacheRoot(this.avatar.root);
-    if (this.avatar.root.parent) {
-      this.avatar.root.parent.remove(this.avatar.root);
+    if (this.avatarLoadAbortController) {
+      this.avatarLoadAbortController.abort();
+      this.avatarLoadAbortController = null;
     }
-    disposeObject3D(this.avatar.root);
+
+    this.avatar.mixer.stopAllAction();
+    this.avatar.mixer.uncacheRoot(this.avatar.contentRoot);
+    this.avatar.mixer.uncacheRoot(this.avatarRoot);
+    if (this.avatarRoot.parent) {
+      this.avatarRoot.parent.remove(this.avatarRoot);
+    }
+    disposeObject3D(this.avatarRoot);
 
     this.interactPoints = [];
     this.lastNearbyInteractId = null;
@@ -775,6 +922,7 @@ export class PlayerController {
     this.feetPosition.set(target.x, resolvedFeetY, target.z);
     this.velocity.set(0, 0, 0);
     this.jumpQueued = false;
+    this.actualHorizontalSpeed = 0;
 
     if (yaw !== undefined && Number.isFinite(yaw)) {
       this.yaw = yaw;
@@ -900,6 +1048,9 @@ export class PlayerController {
     const substeps = clamp(Math.max(1, minSubstepsForTime, minSubstepsForDist), 1, MAX_SUBSTEPS);
     const stepDt = deltaSec / substeps;
 
+    const startX = this.feetPosition.x;
+    const startZ = this.feetPosition.z;
+
     for (let step = 0; step < substeps; step += 1) {
       const wasGrounded = this.grounded;
       let jumpedThisStep = false;
@@ -938,6 +1089,12 @@ export class PlayerController {
 
       this.grounded = hitGround;
     }
+
+    const movedHorizontal = Math.hypot(
+      this.feetPosition.x - startX,
+      this.feetPosition.z - startZ,
+    );
+    this.actualHorizontalSpeed = deltaSec > EPSILON ? movedHorizontal / deltaSec : 0;
   }
 
   private resolveCapsuleCollisions(ignoreGroundClamp: boolean): boolean {
@@ -1107,30 +1264,140 @@ export class PlayerController {
     return false;
   }
 
-  private updateAvatarAnimation(deltaSec: number): void {
-    const shouldWalk = this.isMovingHorizontally && this.grounded;
-    if (shouldWalk !== this.avatarIsWalking) {
-      this.avatarIsWalking = shouldWalk;
-      if (shouldWalk) {
-        this.avatar.idleAction.stop();
-        this.avatar.walkAction.reset().play();
-      } else {
-        this.avatar.walkAction.stop();
-        this.avatar.idleAction.reset().play();
+  private getAvatarAction(state: AvatarAnimState): THREE.AnimationAction {
+    switch (state) {
+      case "run":
+        return this.avatar.runAction;
+      case "walk":
+        return this.avatar.walkAction;
+      default:
+        return this.avatar.idleAction;
+    }
+  }
+
+  private async loadDefaultAvatarAsync(avatarUrl: string): Promise<void> {
+    if (this.disposed || typeof fetch !== "function" || !isSafeRelativeAvatarUrl(avatarUrl)) {
+      return;
+    }
+
+    const abortController = new AbortController();
+    this.avatarLoadAbortController = abortController;
+
+    try {
+      const response = await fetch(avatarUrl, { signal: abortController.signal });
+      if (!response.ok || abortController.signal.aborted || this.disposed) {
+        return;
+      }
+
+      const buffer = await response.arrayBuffer();
+      if (abortController.signal.aborted || this.disposed) {
+        return;
+      }
+
+      validateGlbBuffer(buffer, DEFAULT_MAX_GLB_BYTES);
+
+      const gltfLoader = new GLTFLoader();
+      const gltf = await gltfLoader.parseAsync(buffer, getResourceBasePath(avatarUrl));
+      if (abortController.signal.aborted || this.disposed) {
+        disposeObject3D(gltf.scene);
+        return;
+      }
+
+      this.replaceAvatarAsset({
+        scene: gltf.scene,
+        animations: gltf.animations,
+      });
+    } catch {
+      // Keep procedural fallback avatar when GLB fails to load or is aborted
+    } finally {
+      if (this.avatarLoadAbortController === abortController) {
+        this.avatarLoadAbortController = null;
       }
     }
-    if (shouldWalk) {
-      this.avatar.walkAction.timeScale = this.isSprinting ? 1.6 : 1.0;
+  }
+
+  private replaceAvatarAsset(asset: AvatarAssetInput): void {
+    if (this.disposed) {
+      disposeObject3D(asset.scene);
+      return;
     }
+
+    const previous = this.avatar;
+    previous.mixer.stopAllAction();
+    previous.mixer.uncacheRoot(previous.contentRoot);
+    if (previous.contentRoot.parent) {
+      previous.contentRoot.parent.remove(previous.contentRoot);
+    }
+    disposeObject3D(previous.contentRoot);
+
+    const next = createAvatarRigFromAsset(asset);
+    this.avatar = next;
+    this.avatarRoot.add(next.contentRoot);
+
+    // Sync active animation state immediately
+    next.idleAction.stop();
+    const activeAction = this.getAvatarAction(this.avatarAnimState);
+    activeAction.reset().setEffectiveWeight(1).play();
+    next.mixer.update(0);
+  }
+
+  private updateAvatarAnimation(deltaSec: number): void {
+    let nextState: AvatarAnimState = "idle";
+    if (deltaSec > 0) {
+      const canWalk = this.grounded || !this.boundsTree;
+      if (canWalk && this.isMovingHorizontally && this.actualHorizontalSpeed > 0.25) {
+        const runThreshold = (this.walkSpeed + this.sprintSpeed) * 0.5;
+        const isRunningSpeed =
+          this.actualHorizontalSpeed >= runThreshold ||
+          (this.isSprinting && this.actualHorizontalSpeed > this.walkSpeed * 1.1);
+        nextState = isRunningSpeed ? "run" : "walk";
+      }
+    } else if (!this.isMovingHorizontally) {
+      nextState = "idle";
+    } else {
+      nextState = this.avatarAnimState;
+    }
+
+    if (nextState !== this.avatarAnimState) {
+      const prevAction = this.getAvatarAction(this.avatarAnimState);
+      const nextAction = this.getAvatarAction(nextState);
+      this.avatarAnimState = nextState;
+
+      if (nextAction !== prevAction) {
+        nextAction.enabled = true;
+        nextAction.stopFading();
+        nextAction.reset();
+        nextAction.setEffectiveWeight(1);
+        nextAction.play();
+        prevAction.crossFadeTo(nextAction, AVATAR_CROSSFADE_SEC, false);
+      }
+    }
+
+    const activeAction = this.getAvatarAction(this.avatarAnimState);
+    if (this.avatarAnimState === "walk") {
+      const ratio = this.actualHorizontalSpeed / Math.max(0.1, this.walkSpeed);
+      activeAction.setEffectiveTimeScale(clamp(ratio, 0.7, 1.35));
+    } else if (this.avatarAnimState === "run") {
+      if (this.avatar.hasDistinctRunClip) {
+        const ratio = this.actualHorizontalSpeed / Math.max(0.1, this.sprintSpeed);
+        activeAction.setEffectiveTimeScale(clamp(ratio, 0.8, 1.35));
+      } else {
+        const ratio = (this.actualHorizontalSpeed / Math.max(0.1, this.walkSpeed)) * 0.9;
+        activeAction.setEffectiveTimeScale(clamp(ratio, 1.25, 1.8));
+      }
+    } else {
+      activeAction.setEffectiveTimeScale(1);
+    }
+
     if (this.cameraMode === "third-person" && deltaSec > 0) {
       this.avatar.mixer.update(deltaSec);
     }
   }
 
   private syncCameraAndAvatar(): void {
-    this.avatar.root.position.copy(this.feetPosition);
-    this.avatar.root.rotation.set(0, this.yaw, 0);
-    this.avatar.root.visible = this.cameraMode === "third-person";
+    this.avatarRoot.position.copy(this.feetPosition);
+    this.avatarRoot.rotation.set(0, this.yaw, 0);
+    this.avatarRoot.visible = this.cameraMode === "third-person";
 
     this.scratchEuler.set(this.pitch, this.yaw, 0, "YXZ");
     this.camera.rotation.copy(this.scratchEuler);
