@@ -8,9 +8,12 @@ import {
   CAPSULE_HEIGHT,
   CAPSULE_RADIUS,
   DEFAULT_AVATAR_URL,
+  MAX_STEP_UP_HEIGHT,
+  MIN_COLLISION_SUBSTEPS,
   PLAYER_EYE_HEIGHT,
   PlayerController,
   type CameraMode,
+  type PlayerRespawnEventDetail,
 } from "@/engine/PlayerController";
 import type { ParsedInteractPoint } from "@/engine/SceneNodeParser";
 
@@ -696,6 +699,223 @@ describe("PlayerController", () => {
     expect(streamController.getAvatarRoot().getObjectByName("ProceduralAvatar")).toBeDefined();
     streamController.dispose();
     vi.unstubAllGlobals();
+  });
+
+  it("builds static MeshBVH with nested parent updateWorldMatrix(true, false) and InstancedMesh expansion preventing obstacle clipping", () => {
+    const { controller } = createTestHarness({ avatarUrl: undefined });
+    const floor = makeFloorMesh(80, 80, 0);
+
+    // Deliberately avoid calling updateMatrixWorld on parentGroup before setColliders
+    const parentGroup = new THREE.Group();
+    parentGroup.position.set(10, 0, -4);
+    const childGroup = new THREE.Group();
+    childGroup.position.set(-2, 0, 2);
+    parentGroup.add(childGroup);
+
+    const instancedColumns = new THREE.InstancedMesh(
+      new THREE.BoxGeometry(1.0, 3.5, 1.0),
+      new THREE.MeshBasicMaterial(),
+      2,
+    );
+    instancedColumns.name = "InstancedColumns";
+    const dummyMatrix = new THREE.Matrix4();
+    // Instance 0 at local (0, 1.75, -3) -> world (8, 1.75, -5)
+    dummyMatrix.makeTranslation(0, 1.75, -3);
+    instancedColumns.setMatrixAt(0, dummyMatrix);
+    // Instance 1 at local (6, 1.75, -3) -> world (14, 1.75, -5)
+    dummyMatrix.makeTranslation(6, 1.75, -3);
+    instancedColumns.setMatrixAt(1, dummyMatrix);
+    childGroup.add(instancedColumns);
+
+    const updateWorldSpy = vi.spyOn(instancedColumns, "updateWorldMatrix");
+    controller.setColliders([floor, instancedColumns]);
+
+    expect(updateWorldSpy).toHaveBeenCalledWith(true, false);
+    const geom = controller.getColliderGeometry();
+    expect(geom).not.toBeNull();
+    expect(Object.keys(geom?.attributes ?? {})).toEqual(["position"]);
+    expect((geom?.getAttribute("position") as THREE.BufferAttribute).array).toBeInstanceOf(
+      Float32Array,
+    );
+
+    // Verify both world-transformed instances are in BVH bounds
+    const bvhBox = new THREE.Box3();
+    controller.getBoundsTree()!.getBoundingBox(bvhBox);
+    expect(bvhBox.min.x).toBeLessThanOrEqual(-40);
+    expect(bvhBox.max.y).toBeGreaterThanOrEqual(3.49);
+
+    // Walk toward instance 0 at world (8, 1.75, -5), front face at z = -4.5
+    controller.spawnAt([8, 0, -1], 0);
+    window.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyW" }));
+    stepFrames(controller, 90, 1 / 60);
+    window.dispatchEvent(new KeyboardEvent("keyup", { code: "KeyW" }));
+    expect(controller.getPosition().z).toBeGreaterThanOrEqual(-4.5 + CAPSULE_RADIUS - 0.03);
+
+    // Sprint toward instance 1 at world (14, 1.75, -5), front face at z = -4.5
+    controller.spawnAt([14, 0, -1], 0);
+    window.dispatchEvent(new KeyboardEvent("keydown", { code: "ShiftLeft" }));
+    window.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyW" }));
+    stepFrames(controller, 90, 1 / 60);
+    window.dispatchEvent(new KeyboardEvent("keyup", { code: "KeyW" }));
+    window.dispatchEvent(new KeyboardEvent("keyup", { code: "ShiftLeft" }));
+    expect(controller.getPosition().z).toBeGreaterThanOrEqual(-4.5 + CAPSULE_RADIUS - 0.03);
+
+    controller.dispose();
+  });
+
+  it("prevents tunneling through a thin 0.2m wall and solid furniture while sprinting (Shift + W)", () => {
+    expect(MIN_COLLISION_SUBSTEPS).toBeGreaterThanOrEqual(4);
+    expect(MAX_STEP_UP_HEIGHT).toBe(0.35);
+
+    const { controller } = createTestHarness({ avatarUrl: undefined });
+    const floor = makeFloorMesh(80, 80, 0);
+
+    // Thin 0.2m wall spanning x=[-6, 6] at z = -3.0 (front face z = -2.9, back face z = -3.1)
+    const thinWall = makeWallMesh(0, -3.0, 12.0, 3.2, 0.2);
+    // Solid desk furniture (2.0m x 0.8m x 1.0m) at x = 15, z = -3.0 (front face z = -2.5)
+    const solidDesk = new THREE.Mesh(
+      new THREE.BoxGeometry(2.0, 0.8, 1.0),
+      new THREE.MeshBasicMaterial(),
+    );
+    solidDesk.name = "OfficeDesk";
+    solidDesk.position.set(15, 0.4, -3.0);
+    solidDesk.updateMatrixWorld(true);
+
+    controller.setColliders([floor, thinWall, solidDesk]);
+
+    // Sprint straight into thin 0.2m wall across both 60Hz frames and large 100ms frames
+    controller.spawnAt([0, 0, 0], 0);
+    window.dispatchEvent(new KeyboardEvent("keydown", { code: "ShiftLeft" }));
+    window.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyW" }));
+    stepFrames(controller, 120, 1 / 60);
+    stepFrames(controller, 30, 0.1);
+    window.dispatchEvent(new KeyboardEvent("keyup", { code: "KeyW" }));
+    window.dispatchEvent(new KeyboardEvent("keyup", { code: "ShiftLeft" }));
+
+    const wallPos = controller.getPosition();
+    expect(wallPos.z).toBeGreaterThanOrEqual(-2.9 + CAPSULE_RADIUS - 0.03);
+    expect(wallPos.y).toBeCloseTo(0, 2);
+
+    // Sprint straight into solid desk furniture
+    controller.spawnAt([15, 0, 0], 0);
+    window.dispatchEvent(new KeyboardEvent("keydown", { code: "ShiftLeft" }));
+    window.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyW" }));
+    stepFrames(controller, 120, 1 / 60);
+    stepFrames(controller, 20, 0.1);
+    window.dispatchEvent(new KeyboardEvent("keyup", { code: "KeyW" }));
+    window.dispatchEvent(new KeyboardEvent("keyup", { code: "ShiftLeft" }));
+
+    const deskPos = controller.getPosition();
+    expect(deskPos.z).toBeGreaterThanOrEqual(-2.5 + CAPSULE_RADIUS - 0.03);
+    expect(deskPos.y).toBeCloseTo(0, 2);
+
+    controller.dispose();
+  });
+
+  it("climbs sloped ramps and discrete stairs smoothly from Y=0.0m to floor 2 (Y ~ 3.9m) and triggers Auto-Respawn at Y < -5", () => {
+    const respawnEvents: PlayerRespawnEventDetail[] = [];
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(60, 16 / 9, 0.05, 1000);
+    const domElement = document.createElement("canvas");
+    document.body.appendChild(domElement);
+
+    const controller = new PlayerController({
+      scene,
+      camera,
+      domElement,
+      avatarUrl: null,
+      onRespawn: (detail) => respawnEvents.push(detail),
+    });
+
+    const floor1 = makeFloorMesh(60, 60, 0);
+
+    // 1. Continuous ~28-deg sloped stair ramp rising from Y=0.0m at z=-2 to Y=3.9m at z=-9.33
+    const rampRun = 7.33;
+    const rampRise = 3.9;
+    const rampAngle = Math.atan2(rampRise, rampRun); // ~28.0 deg
+    const rampLen = Math.hypot(rampRun, rampRise);
+    const ramp = new THREE.Mesh(
+      new THREE.BoxGeometry(3.0, 0.25, rampLen),
+      new THREE.MeshBasicMaterial(),
+    );
+    ramp.name = "COLLIDER_Stairs_Ramp2F";
+    ramp.rotation.x = rampAngle;
+    // Shift down by half-thickness along local normal so top surface meets (0, -2) and (3.9, -9.33)
+    const halfThick = 0.125;
+    ramp.position.set(
+      0,
+      rampRise * 0.5 - halfThick * Math.cos(rampAngle),
+      -2.0 - rampRun * 0.5 - halfThick * Math.sin(rampAngle),
+    );
+    ramp.updateMatrixWorld(true);
+
+    // Floor 2 landing slab with top surface at Y = 3.9m spanning z = [-16, -9.2]
+    const floor2RampLanding = new THREE.Mesh(
+      new THREE.BoxGeometry(6.0, 0.3, 6.8),
+      new THREE.MeshBasicMaterial(),
+    );
+    floor2RampLanding.name = "Floor2_Slab_Ramp";
+    floor2RampLanding.position.set(0, 3.9 - 0.15, -12.6);
+    floor2RampLanding.updateMatrixWorld(true);
+
+    // 2. Discrete stepped stairs along x = 12 (15 steps * 0.26m = 3.9m)
+    const steppedColliders: THREE.Mesh[] = [floor1, ramp, floor2RampLanding];
+    const numSteps = 15;
+    const stepRise = 3.9 / numSteps; // 0.26m <= MAX_STEP_UP_HEIGHT (0.35m)
+    const stepTread = 0.45;
+    for (let i = 0; i < numSteps; i += 1) {
+      const topY = (i + 1) * stepRise;
+      const stepMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(3.0, topY, stepTread),
+        new THREE.MeshBasicMaterial(),
+      );
+      stepMesh.name = `StairStep_${i + 1}`;
+      stepMesh.position.set(12, topY * 0.5, -2.0 - i * stepTread);
+      stepMesh.updateMatrixWorld(true);
+      steppedColliders.push(stepMesh);
+    }
+    const floor2SteppedLanding = new THREE.Mesh(
+      new THREE.BoxGeometry(6.0, 0.3, 6.0),
+      new THREE.MeshBasicMaterial(),
+    );
+    floor2SteppedLanding.name = "Floor2_Slab_Steps";
+    floor2SteppedLanding.position.set(12, 3.9 - 0.15, -2.0 - numSteps * stepTread - 2.8);
+    floor2SteppedLanding.updateMatrixWorld(true);
+    steppedColliders.push(floor2SteppedLanding);
+
+    controller.setColliders(steppedColliders);
+
+    // Climb sloped ramp from Y = 0.0m onto Floor 2 (Y = 3.9m)
+    controller.spawnAt([0, 0, 0], 0);
+    window.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyW" }));
+    stepFrames(controller, 180, 1 / 60);
+    window.dispatchEvent(new KeyboardEvent("keyup", { code: "KeyW" }));
+
+    const rampTop = controller.getPosition();
+    expect(rampTop.y).toBeGreaterThanOrEqual(3.85);
+    expect(rampTop.y).toBeCloseTo(3.9, 1);
+    expect(controller.isGrounded).toBe(true);
+
+    // Climb discrete 0.26m stairs from Y = 0.0m onto Floor 2 (Y = 3.9m)
+    controller.spawnAt([12, 0, 0], 0);
+    window.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyW" }));
+    stepFrames(controller, 180, 1 / 60);
+    window.dispatchEvent(new KeyboardEvent("keyup", { code: "KeyW" }));
+
+    const stepsTop = controller.getPosition();
+    expect(stepsTop.y).toBeGreaterThanOrEqual(3.85);
+    expect(stepsTop.y).toBeCloseTo(3.9, 1);
+    expect(controller.isGrounded).toBe(true);
+
+    // Auto-Respawn still triggers cleanly when falling below Y < -5
+    controller.spawnAt([0, 0, 0], 0);
+    controller.teleportTo([45, -4.5, 0]);
+    stepFrames(controller, 40, 1 / 60);
+    expect(respawnEvents.length).toBeGreaterThanOrEqual(1);
+    expect(respawnEvents[0]?.reason).toBe("below-min-y");
+    expect(controller.getPosition().y).toBeCloseTo(0, 2);
+
+    controller.dispose();
   });
 
   it("contains zero React, Next.js, or Zustand imports in PlayerController.ts", () => {
