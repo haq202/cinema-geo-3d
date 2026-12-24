@@ -6,13 +6,20 @@ import type { SceneDto } from "@/lib/types";
 import { useViewerStore, type ViewerInteractPoint } from "@/store/viewerStore";
 
 export const PLAYER_RESPAWN_EVENT = "player:respawn";
+export const VIEWER_TOGGLE_OVERVIEW_EVENT = "viewer:toggle-overview";
+export const VIEWER_VIEW_MODE_CHANGE_EVENT = "viewer:view-mode-change";
 export const RESPAWN_TOAST_DURATION_MS = 3000;
 export const ELEVATOR_FLOORS = ["1F", "2F", "3F", "4F"] as const;
 export type ElevatorFloor = (typeof ELEVATOR_FLOORS)[number];
+export type ViewerMode = "walk" | "overview";
 
 export interface PlayerRespawnNoticeDetail {
   reason?: "below-min-y" | "out-of-bounds";
   position?: [number, number, number];
+}
+
+export interface ViewerModeChangeDetail {
+  mode?: ViewerMode;
 }
 
 export interface GameHUDProps {
@@ -27,6 +34,7 @@ const CONTROL_HINTS = [
   { key: "Shift", label: "Sprint" },
   { key: "Space", label: "Jump" },
   { key: "V", label: "1P/3P" },
+  { key: "O", label: "Overview" },
   { key: "E", label: "Interact" },
   { key: "Esc", label: "Unlock" },
 ] as const;
@@ -150,6 +158,7 @@ export function GameHUD({
   const requestTeleport = useViewerStore((state) => state.requestTeleport);
 
   const [respawnNotice, setRespawnNotice] = useState<string | null>(null);
+  const [viewMode, setViewMode] = useState<ViewerMode>("walk");
 
   const nearbyPoint =
     nearbyInteractId !== null
@@ -202,6 +211,20 @@ export function GameHUD({
   }, []);
 
   useEffect(() => {
+    const handleViewModeChange = (event: Event) => {
+      const detail = (event as CustomEvent<ViewerModeChangeDetail | undefined>).detail;
+      if (detail?.mode === "overview" || detail?.mode === "walk") {
+        setViewMode(detail.mode);
+      }
+    };
+
+    window.addEventListener(VIEWER_VIEW_MODE_CHANGE_EVENT, handleViewModeChange);
+    return () => {
+      window.removeEventListener(VIEWER_VIEW_MODE_CHANGE_EVENT, handleViewModeChange);
+    };
+  }, []);
+
+  useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || isEditableTarget(event.target)) {
         return;
@@ -234,6 +257,11 @@ export function GameHUD({
   }, [activeInteractId, nearbyPoint, openInteractPanel, closeInteractPanel]);
 
   const cameraBadgeLabel = cameraMode === "third-person" ? "3P" : "1P";
+  const isOverviewMode = viewMode === "overview";
+
+  const handleToggleOverviewClick = () => {
+    window.dispatchEvent(new CustomEvent(VIEWER_TOGGLE_OVERVIEW_EVENT));
+  };
 
   return (
     <div
@@ -273,10 +301,26 @@ export function GameHUD({
               data-testid="game-hud-pointer-lock-hint"
               className="text-[11px] text-cinema-muted"
             >
-              {isPointerLocked
-                ? "Mouse Locked · Esc to unlock"
-                : "Click canvas to look around"}
+              {isOverviewMode
+                ? "Aerial Orbit · Drag to rotate, Scroll to zoom"
+                : isPointerLocked
+                  ? "Mouse Locked · Esc to unlock"
+                  : "Click canvas to look around"}
             </span>
+            <span className="h-3 w-px bg-cinema-border" aria-hidden="true" />
+            <button
+              type="button"
+              data-testid="game-hud-overview-toggle"
+              aria-pressed={isOverviewMode}
+              onClick={handleToggleOverviewClick}
+              className={`pointer-events-auto inline-flex items-center gap-1 rounded border px-2 py-0.5 text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cinema-accent ${
+                isOverviewMode
+                  ? "border-cinema-accent bg-cinema-accent/20 text-cinema-accent"
+                  : "border-cinema-border bg-cinema-elevated/90 text-cinema-text hover:border-cinema-accent hover:text-cinema-accent"
+              }`}
+            >
+              {isOverviewMode ? "Walk [O]" : "Overview [O]"}
+            </button>
           </div>
 
           {scenes.length > 1 ? (
@@ -326,16 +370,18 @@ export function GameHUD({
       ) : null}
 
       {/* Center Reticle */}
-      <div
-        aria-hidden="true"
-        data-testid="game-hud-reticle"
-        className="pointer-events-none fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2"
-      >
-        <div className="h-2.5 w-2.5 rounded-full border border-white/80 bg-white/25 shadow-[0_0_4px_rgba(0,0,0,0.85)]" />
-      </div>
+      {!isOverviewMode ? (
+        <div
+          aria-hidden="true"
+          data-testid="game-hud-reticle"
+          className="pointer-events-none fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2"
+        >
+          <div className="h-2.5 w-2.5 rounded-full border border-white/80 bg-white/25 shadow-[0_0_4px_rgba(0,0,0,0.85)]" />
+        </div>
+      ) : null}
 
       {/* [E] Proximity / Reticle Interaction Prompt */}
-      {nearbyPoint && !activePoint ? (
+      {!isOverviewMode && nearbyPoint && !activePoint ? (
         <div
           role="status"
           aria-live="polite"

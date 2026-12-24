@@ -22,9 +22,13 @@ export const MAX_DELTA_TIME_SEC = 0.1;
 export const MAX_TIMELINE_EMIT_HZ = 15;
 export const MIN_TIMELINE_EMIT_INTERVAL_MS = 1000 / MAX_TIMELINE_EMIT_HZ;
 export const DEFAULT_TIMELINE_EMIT_INTERVAL_MS = Math.ceil(MIN_TIMELINE_EMIT_INTERVAL_MS);
+export const VIEWER_TOGGLE_OVERVIEW_EVENT = "viewer:toggle-overview";
+export const VIEWER_VIEW_MODE_CHANGE_EVENT = "viewer:view-mode-change";
+export const OVERVIEW_MIN_CAMERA_Y = 1;
 
 export type SceneLoadState = "idle" | "loading" | "ready" | "error";
 export type SceneControllerMode = "player" | "orbit";
+export type SceneViewMode = "walk" | "overview";
 
 export interface SceneLoadInput {
   id?: string;
@@ -63,6 +67,7 @@ export interface SceneManagerOptions {
   onSceneLoaded?: (asset: LoadedAsset, scene: SceneLoadInput) => void;
   onPointerLockChange?: (locked: boolean) => void;
   onCameraModeChange?: (mode: CameraMode) => void;
+  onViewModeChange?: (mode: SceneViewMode) => void;
   onNearbyInteractChange?: (interactId: string | null) => void;
   onRespawn?: (detail: PlayerRespawnEventDetail) => void;
   onContextLost?: (event: Event) => void;
@@ -86,6 +91,18 @@ function isAbortError(error: unknown): boolean {
 
 function isDocumentHidden(): boolean {
   return typeof document !== "undefined" && document.hidden === true;
+}
+
+function isEditableEventTarget(target: EventTarget | null): boolean {
+  if (!target || typeof target !== "object") {
+    return false;
+  }
+  const el = target as { tagName?: string; isContentEditable?: boolean };
+  if (el.isContentEditable) {
+    return true;
+  }
+  const tag = typeof el.tagName === "string" ? el.tagName.toUpperCase() : "";
+  return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
 }
 
 function getNowMs(): number {
@@ -129,6 +146,7 @@ export class SceneManager {
   private readonly controllerMode: SceneControllerMode;
   private readonly timelineThrottleMs: number;
   private readonly hasDocumentVisibilityListener: boolean;
+  private readonly hasWindowOverviewListeners: boolean;
 
   private onLoadStateCallback?: (state: SceneLoadState, errorMessage?: string | null) => void;
   private onProgressCallback?: (progressPercent: number) => void;
@@ -143,6 +161,7 @@ export class SceneManager {
   private onSceneLoadedCallback?: (asset: LoadedAsset, scene: SceneLoadInput) => void;
   private onPointerLockChangeCallback?: (locked: boolean) => void;
   private onCameraModeChangeCallback?: (mode: CameraMode) => void;
+  private onViewModeChangeCallback?: (mode: SceneViewMode) => void;
   private onNearbyInteractChangeCallback?: (interactId: string | null) => void;
   private onRespawnCallback?: (detail: PlayerRespawnEventDetail) => void;
   private onContextLostCallback?: (event: Event) => void;
@@ -151,9 +170,18 @@ export class SceneManager {
   private currentSceneId: string | null = null;
   private currentModelRoot: THREE.Object3D | null = null;
   private currentAsset: LoadedAsset | null = null;
+  private currentSceneBox: THREE.Box3 | null = null;
   private parsedSceneNodes: ParsedSceneNodes | null = null;
   private activeLoadAbortController: AbortController | null = null;
   private currentLoadToken = 0;
+
+  private viewMode: SceneViewMode = "walk";
+  private savedWalkPose: {
+    position: THREE.Vector3;
+    yaw: number;
+    pitch: number;
+    cameraMode: CameraMode;
+  } | null = null;
 
   private rafId: number | null = null;
   private running = false;
@@ -178,6 +206,31 @@ export class SceneManager {
     }
   };
 
+  private readonly handleWindowKeyDown = (event: KeyboardEvent): void => {
+    if (
+      this.disposed ||
+      event.defaultPrevented ||
+      event.repeat ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.altKey ||
+      isEditableEventTarget(event.target)
+    ) {
+      return;
+    }
+    if (event.code === "KeyO" || event.key === "o" || event.key === "O") {
+      event.preventDefault();
+      this.toggleOverviewMode();
+    }
+  };
+
+  private readonly handleToggleOverviewEvent = (): void => {
+    if (this.disposed) {
+      return;
+    }
+    this.toggleOverviewMode();
+  };
+
   private readonly handleFrame = (timestampMs: number): void => {
     this.rafId = null;
     if (this.disposed || !this.running || isDocumentHidden()) {
@@ -200,10 +253,13 @@ export class SceneManager {
       if (!stillPlaying) {
         this.onPlaybackChangeCallback?.(false);
       }
-    } else if (this.controllerMode === "player") {
-      this.playerController.update(deltaSec);
-    } else {
+    } else if (this.viewMode === "overview" || this.controllerMode !== "player") {
       this.controls.update();
+      if (this.viewMode === "overview" && this.camera.position.y < OVERVIEW_MIN_CAMERA_Y) {
+        this.camera.position.y = OVERVIEW_MIN_CAMERA_Y;
+      }
+    } else {
+      this.playerController.update(deltaSec);
     }
 
     if (!this.rendererSetup.isContextLost) {
@@ -235,6 +291,7 @@ export class SceneManager {
     this.onSceneLoadedCallback = options.onSceneLoaded;
     this.onPointerLockChangeCallback = options.onPointerLockChange;
     this.onCameraModeChangeCallback = options.onCameraModeChange;
+    this.onViewModeChangeCallback = options.onViewModeChange;
     this.onNearbyInteractChangeCallback = options.onNearbyInteractChange;
     this.onRespawnCallback = options.onRespawn;
     this.onContextLostCallback = options.onContextLost;
@@ -336,6 +393,14 @@ export class SceneManager {
       this.hasDocumentVisibilityListener = true;
     } else {
       this.hasDocumentVisibilityListener = false;
+    }
+
+    if (typeof window !== "undefined") {
+      window.addEventListener("keydown", this.handleWindowKeyDown);
+      window.addEventListener(VIEWER_TOGGLE_OVERVIEW_EVENT, this.handleToggleOverviewEvent);
+      this.hasWindowOverviewListeners = true;
+    } else {
+      this.hasWindowOverviewListeners = false;
     }
 
     if (options.autoStart !== false) {
@@ -441,6 +506,7 @@ export class SceneManager {
       const frameBox = !asset.stats.boundingBox.isEmpty()
         ? asset.stats.boundingBox
         : toBox3FromDto(sceneInput.bounding_box);
+      this.currentSceneBox = frameBox ? frameBox.clone() : null;
       this.lightingEnvironment.fitToSceneBox?.(frameBox);
 
       if (this.controllerMode === "player") {
@@ -634,6 +700,120 @@ export class SceneManager {
     this.playerController.setCameraMode(mode);
   }
 
+  getViewMode(): SceneViewMode {
+    return this.viewMode;
+  }
+
+  setViewMode(mode: SceneViewMode): void {
+    if (this.disposed || mode === this.viewMode) {
+      return;
+    }
+
+    if (mode === "overview") {
+      const position =
+        typeof this.playerController.getPosition === "function"
+          ? this.playerController.getPosition(new THREE.Vector3())
+          : new THREE.Vector3();
+      const yaw =
+        typeof this.playerController.getYaw === "function"
+          ? this.playerController.getYaw()
+          : 0;
+      const pitch =
+        typeof this.playerController.getPitch === "function"
+          ? this.playerController.getPitch()
+          : 0;
+      const cameraMode =
+        typeof this.playerController.getCameraMode === "function"
+          ? this.playerController.getCameraMode()
+          : "first-person";
+
+      this.savedWalkPose = {
+        position: position.clone(),
+        yaw,
+        pitch,
+        cameraMode,
+      };
+
+      this.playerController.exitPointerLock();
+      this.playerController.clearInputState();
+      this.playerController.setEnabled?.(false);
+
+      this.viewMode = "overview";
+      this.controls.enabled = true;
+      this.controls.enableRotate = true;
+      this.controls.enableZoom = true;
+      this.controls.enablePan = true;
+      this.controls.maxPolarAngle = Math.PI / 2 - 0.03;
+      this.frameOverviewCamera();
+    } else {
+      this.viewMode = "walk";
+      if (this.controllerMode === "player") {
+        this.controls.enabled = false;
+      }
+
+      if (this.savedWalkPose) {
+        const { position, yaw, pitch, cameraMode } = this.savedWalkPose;
+        if (typeof this.playerController.restorePose === "function") {
+          this.playerController.restorePose(position, yaw, pitch, cameraMode);
+        } else {
+          this.playerController.teleportTo(position, yaw);
+          this.playerController.setCameraMode(cameraMode);
+        }
+      }
+      this.playerController.setEnabled?.(true);
+    }
+
+    this.onViewModeChangeCallback?.(this.viewMode);
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(
+        new CustomEvent(VIEWER_VIEW_MODE_CHANGE_EVENT, {
+          detail: { mode: this.viewMode },
+        }),
+      );
+    }
+  }
+
+  toggleOverviewMode(): SceneViewMode {
+    const next: SceneViewMode = this.viewMode === "walk" ? "overview" : "walk";
+    this.setViewMode(next);
+    return this.viewMode;
+  }
+
+  private frameOverviewCamera(): void {
+    const box =
+      this.currentSceneBox && !this.currentSceneBox.isEmpty()
+        ? this.currentSceneBox
+        : new THREE.Box3(new THREE.Vector3(-40, 0, -40), new THREE.Vector3(40, 15, 40));
+
+    box.getCenter(this.scratchCenter);
+    box.getSize(this.scratchSize);
+
+    const maxHoriz = Math.max(this.scratchSize.x, this.scratchSize.z, 20);
+    const maxDim = Math.max(maxHoriz, this.scratchSize.y, 20);
+
+    this.controls.target.set(
+      this.scratchCenter.x,
+      Math.max(0, this.scratchCenter.y * 0.4),
+      this.scratchCenter.z,
+    );
+
+    const aerialHeight = Math.max(25, maxHoriz * 0.65, this.scratchSize.y * 2.2);
+    this.camera.position.set(
+      this.controls.target.x + maxHoriz * 0.55,
+      Math.max(OVERVIEW_MIN_CAMERA_Y, this.controls.target.y + aerialHeight),
+      this.controls.target.z + maxHoriz * 0.65,
+    );
+
+    this.camera.near = Math.max(0.1, maxDim * 0.002);
+    this.camera.far = Math.max(2000, maxDim * 20);
+    this.camera.updateProjectionMatrix();
+    this.camera.lookAt(this.controls.target);
+
+    this.controls.minDistance = Math.max(5, maxDim * 0.1);
+    this.controls.maxDistance = Math.max(250, maxDim * 4);
+    this.controls.update();
+  }
+
   resize(width?: number, height?: number): void {
     if (this.disposed) {
       return;
@@ -654,6 +834,10 @@ export class SceneManager {
 
     if (this.hasDocumentVisibilityListener && typeof document !== "undefined") {
       document.removeEventListener("visibilitychange", this.handleVisibilityChange);
+    }
+    if (this.hasWindowOverviewListeners && typeof window !== "undefined") {
+      window.removeEventListener("keydown", this.handleWindowKeyDown);
+      window.removeEventListener(VIEWER_TOGGLE_OVERVIEW_EVENT, this.handleToggleOverviewEvent);
     }
 
     this.raycastPicker.dispose();
@@ -679,6 +863,7 @@ export class SceneManager {
     this.onSceneLoadedCallback = undefined;
     this.onPointerLockChangeCallback = undefined;
     this.onCameraModeChangeCallback = undefined;
+    this.onViewModeChangeCallback = undefined;
     this.onNearbyInteractChangeCallback = undefined;
     this.onRespawnCallback = undefined;
     this.onContextLostCallback = undefined;
@@ -724,6 +909,7 @@ export class SceneManager {
     this.playerController.clearWorldBounds?.();
     this.playerController.setInteractPoints([]);
     this.parsedSceneNodes = null;
+    this.currentSceneBox = null;
     if (this.currentModelRoot) {
       if (this.currentModelRoot.parent) {
         this.currentModelRoot.parent.remove(this.currentModelRoot);

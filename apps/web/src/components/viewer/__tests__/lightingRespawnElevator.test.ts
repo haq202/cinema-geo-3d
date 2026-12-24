@@ -3,19 +3,21 @@ import path from "node:path";
 import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import * as THREE from "three";
+import type { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import type { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import type { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
 import type { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import type { Pass } from "three/examples/jsm/postprocessing/Pass.js";
 import type { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import type { SMAAPass } from "three/examples/jsm/postprocessing/SMAAPass.js";
-import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CanvasContainer } from "@/components/viewer/CanvasContainer";
 import {
   GameHUD,
   PLAYER_RESPAWN_EVENT,
   RESPAWN_TOAST_DURATION_MS,
+  VIEWER_TOGGLE_OVERVIEW_EVENT,
+  VIEWER_VIEW_MODE_CHANGE_EVENT,
   extractElevatorFloor,
   isElevatorNodeName,
 } from "@/components/viewer/GameHUD";
@@ -23,8 +25,11 @@ import { AssetLoader, type LoadedAsset } from "@/engine/AssetLoader";
 import {
   DEFAULT_AMBIENT_INTENSITY,
   DEFAULT_EXPOSURE,
+  DEFAULT_FOG_DENSITY,
   DEFAULT_HEMISPHERE_INTENSITY,
+  DEFAULT_KEY_LIGHT_INTENSITY,
   DEFAULT_SHADOW_MAP_SIZE,
+  DEFAULT_SKY_COLOR,
   LightingEnvironment,
   MAX_ENV_MAP_INTENSITY,
   MAX_MATERIAL_METALNESS,
@@ -36,11 +41,8 @@ import {
   PlayerController,
   type PlayerRespawnEventDetail,
 } from "@/engine/PlayerController";
-import {
-  DEFAULT_BLOOM_STRENGTH,
-  DEFAULT_BLOOM_THRESHOLD,
-  PostProcessing,
-} from "@/engine/PostProcessing";
+import { PostProcessing } from "@/engine/PostProcessing";
+import type { RendererSetup } from "@/engine/RendererSetup";
 import { SceneManager, type SceneManagerOptions } from "@/engine/SceneManager";
 import type { SceneDto } from "@/lib/types";
 import { useViewerStore } from "@/store/viewerStore";
@@ -134,17 +136,17 @@ describe("TASK-040: Lighting/Contrast Calibration, Auto-Respawn, Stair Climbing 
       });
 
       expect(renderer.toneMapping).toBe(THREE.ACESFilmicToneMapping);
-      expect(DEFAULT_EXPOSURE).toBeGreaterThanOrEqual(0.9);
-      expect(DEFAULT_EXPOSURE).toBeLessThanOrEqual(1.05);
-      expect(renderer.toneMappingExposure).toBeCloseTo(DEFAULT_EXPOSURE, 4);
+      expect(DEFAULT_EXPOSURE).toBe(0.82);
+      expect(renderer.toneMappingExposure).toBeCloseTo(0.82, 4);
 
-      expect(DEFAULT_AMBIENT_INTENSITY).toBeGreaterThanOrEqual(0.18);
-      expect(DEFAULT_AMBIENT_INTENSITY).toBeLessThanOrEqual(0.28);
+      expect(DEFAULT_AMBIENT_INTENSITY).toBeLessThanOrEqual(0.2);
       expect(lighting.ambientLight.intensity).toBeCloseTo(DEFAULT_AMBIENT_INTENSITY, 4);
 
-      expect(DEFAULT_HEMISPHERE_INTENSITY).toBeGreaterThanOrEqual(0.3);
-      expect(DEFAULT_HEMISPHERE_INTENSITY).toBeLessThanOrEqual(0.45);
+      expect(DEFAULT_HEMISPHERE_INTENSITY).toBeLessThanOrEqual(0.65);
       expect(lighting.hemisphereLight.intensity).toBeCloseTo(DEFAULT_HEMISPHERE_INTENSITY, 4);
+
+      expect(DEFAULT_KEY_LIGHT_INTENSITY).toBeLessThanOrEqual(1.6);
+      expect(lighting.keyLight.intensity).toBeCloseTo(DEFAULT_KEY_LIGHT_INTENSITY, 4);
 
       expect(renderer.shadowMap.enabled).toBe(true);
       expect(renderer.shadowMap.type).toBe(THREE.PCFSoftShadowMap);
@@ -156,7 +158,11 @@ describe("TASK-040: Lighting/Contrast Calibration, Auto-Respawn, Stair Climbing 
       expect(lighting.keyLight.shadow.normalBias).toBeGreaterThan(0);
 
       expect(scene.background).toBeInstanceOf(THREE.Color);
-      expect(scene.fog).toBeInstanceOf(THREE.Fog);
+      expect((scene.background as THREE.Color).getHex()).toBe(DEFAULT_SKY_COLOR);
+      expect(scene.fog).toBeInstanceOf(THREE.FogExp2);
+      const fog = scene.fog as THREE.FogExp2;
+      expect(fog.color.getHex()).not.toBe(0xffffff);
+      expect(fog.density).toBeCloseTo(DEFAULT_FOG_DENSITY, 6);
 
       // Campus-scaled shadow frustum fit
       const campusBox = new THREE.Box3(
@@ -171,9 +177,9 @@ describe("TASK-040: Lighting/Contrast Calibration, Auto-Respawn, Stair Climbing 
       // API compatibility for setExposure / applySceneConfig
       lighting.setExposure(1.05, renderer);
       expect(renderer.toneMappingExposure).toBe(1.05);
-      lighting.applySceneConfig({ ambient_intensity: 0.25, exposure: 0.94 }, renderer);
-      expect(lighting.ambientLight.intensity).toBe(0.25);
-      expect(renderer.toneMappingExposure).toBe(0.94);
+      lighting.applySceneConfig({ ambient_intensity: 0.18, exposure: 0.85 }, renderer);
+      expect(lighting.ambientLight.intensity).toBe(0.18);
+      expect(renderer.toneMappingExposure).toBe(0.85);
 
       lighting.dispose();
       expect(scene.background).toBeNull();
@@ -182,9 +188,12 @@ describe("TASK-040: Lighting/Contrast Calibration, Auto-Respawn, Stair Climbing 
       expect(scene.children).toHaveLength(0);
     });
 
-    it("dials back PostProcessing bloom glare to avoid washing out bright white surfaces", () => {
-      expect(DEFAULT_BLOOM_THRESHOLD).toBeGreaterThanOrEqual(1.0);
-      expect(DEFAULT_BLOOM_STRENGTH).toBeLessThanOrEqual(0.12);
+    it("removes UnrealBloomPass completely and defaults PostProcessing to direct renderer output", () => {
+      const postProcessingSrc = fs.readFileSync(
+        path.resolve(__dirname, "../../../engine/PostProcessing.ts"),
+        "utf8",
+      );
+      expect(postProcessingSrc).not.toMatch(/UnrealBloomPass/);
 
       const scene = new THREE.Scene();
       const camera = new THREE.PerspectiveCamera();
@@ -194,36 +203,45 @@ describe("TASK-040: Lighting/Contrast Calibration, Auto-Respawn, Stair Climbing 
         getPixelRatio: vi.fn(() => 1),
       } as unknown as THREE.WebGLRenderer;
 
+      const passes: Pass[] = [];
       const composer = {
-        passes: [] as Pass[],
-        addPass: vi.fn(),
+        passes,
+        addPass: vi.fn((pass: Pass) => {
+          passes.push(pass);
+        }),
         setPixelRatio: vi.fn(),
         setSize: vi.fn(),
         render: vi.fn(),
         dispose: vi.fn(),
       } as unknown as EffectComposer;
 
-      const bloomPass = new UnrealBloomPass(
-        new THREE.Vector2(800, 600),
-        DEFAULT_BLOOM_STRENGTH,
-        0.25,
-        DEFAULT_BLOOM_THRESHOLD,
-      );
-      expect(bloomPass.strength).toBeLessThanOrEqual(0.12);
-      expect(bloomPass.threshold).toBeGreaterThanOrEqual(1.0);
+      const renderPass = { enabled: true, dispose: vi.fn() } as unknown as RenderPass;
+      const smaaPass = { enabled: true, dispose: vi.fn() } as unknown as SMAAPass;
+      const outputPass = { enabled: true, dispose: vi.fn() } as unknown as OutputPass;
 
       const post = new PostProcessing({
         renderer,
         scene,
         camera,
         composer,
-        renderPass: { enabled: true, dispose: vi.fn() } as unknown as RenderPass,
-        bloomPass,
-        smaaPass: { enabled: true, dispose: vi.fn() } as unknown as SMAAPass,
-        outputPass: { enabled: true, dispose: vi.fn() } as unknown as OutputPass,
+        renderPass,
+        smaaPass,
+        outputPass,
       });
 
+      expect(post.isEnabled).toBe(false);
+      expect(post.isBloomEnabled).toBe(false);
+      expect(passes).toEqual([renderPass, smaaPass, outputPass]);
+
+      post.render(0.016);
+      expect(renderer.render).toHaveBeenCalledTimes(1);
+      expect(composer.render).not.toHaveBeenCalled();
+
       post.dispose();
+      expect(renderPass.dispose).toHaveBeenCalledTimes(1);
+      expect(smaaPass.dispose).toHaveBeenCalledTimes(1);
+      expect(outputPass.dispose).toHaveBeenCalledTimes(1);
+      expect(composer.dispose).toHaveBeenCalledTimes(1);
     });
 
     it("normalizes shadows and PBR materials on visible renderable meshes while skipping hidden COLLIDER_* meshes", async () => {
@@ -757,6 +775,192 @@ describe("TASK-040: Lighting/Contrast Calibration, Auto-Respawn, Stair Climbing 
           /\bfrom\s+["'](?:react|react-dom|next(?:\/[^"']*)?|zustand(?:\/[^"']*)?)["']/,
         );
       }
+    });
+  });
+
+  describe("TASK-043: Aerial Overview Mode (Key O) & GameHUD Overview Toggle", () => {
+    it("toggles between walk and overview via key O, clamps OrbitControls Y >= 1, and restores exact walk pose on return", () => {
+      const container = document.createElement("div");
+      const domElement = document.createElement("canvas");
+      const scene = new THREE.Scene();
+      const camera = new THREE.PerspectiveCamera(50, 1.5, 0.1, 2000);
+      const { renderer, pmremGenerator, roomEnvironment } = createLightingFixtures();
+      const lightingEnvironment = new LightingEnvironment({
+        scene,
+        renderer,
+        pmremGenerator,
+        roomEnvironment,
+      });
+
+      const rendererSetup = {
+        renderer,
+        domElement,
+        isContextLost: false,
+        getSize: () => ({ width: 800, height: 600 }),
+        getEffectivePixelRatio: () => 1,
+        resize: () => ({ width: 800, height: 600 }),
+        dispose: vi.fn(),
+      } as unknown as RendererSetup;
+
+      const postProcessing = {
+        setSize: vi.fn(),
+        render: vi.fn(),
+        setBloomEnabled: vi.fn(),
+        setEnabled: vi.fn(),
+        dispose: vi.fn(),
+      } as unknown as PostProcessing;
+
+      const controls = {
+        enabled: true,
+        enableDamping: true,
+        dampingFactor: 0.05,
+        enableRotate: true,
+        enableZoom: true,
+        enablePan: true,
+        minDistance: 1,
+        maxDistance: 500,
+        maxPolarAngle: Math.PI,
+        target: new THREE.Vector3(),
+        update: vi.fn(),
+        dispose: vi.fn(),
+      } as unknown as OrbitControls;
+
+      const playerController = new PlayerController({
+        scene,
+        camera,
+        domElement,
+        avatarAsset: { scene: new THREE.Group(), animations: [] },
+      });
+      // Spawn at origin, then move player to a distinct non-spawn pose
+      playerController.spawnAt([0, 0, 0], 0);
+      playerController.restorePose([18.5, 3.9, -12.25], 1.25, -0.35, "third-person");
+
+      const exitPointerLockSpy = vi.spyOn(playerController, "exitPointerLock");
+      const clearInputStateSpy = vi.spyOn(playerController, "clearInputState");
+      const spawnAtSpy = vi.spyOn(playerController, "spawnAt");
+      const onViewModeChange = vi.fn();
+
+      const assetLoader = {
+        load: vi.fn(),
+        abortPendingLoads: vi.fn(),
+        detectKtx2Support: vi.fn(),
+        dispose: vi.fn(),
+      } as unknown as AssetLoader;
+
+      const manager = new SceneManager({
+        container,
+        autoStart: false,
+        scene,
+        camera,
+        rendererSetup,
+        assetLoader,
+        lightingEnvironment,
+        postProcessing,
+        controls,
+        playerController,
+        onViewModeChange,
+      });
+
+      expect(manager.getViewMode()).toBe("walk");
+      expect(controls.enabled).toBe(false);
+
+      // Press 'O' to enter Aerial Overview mode
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "o", code: "KeyO", bubbles: true }));
+
+      expect(manager.getViewMode()).toBe("overview");
+      expect(onViewModeChange).toHaveBeenLastCalledWith("overview");
+      expect(exitPointerLockSpy).toHaveBeenCalled();
+      expect(clearInputStateSpy).toHaveBeenCalled();
+      expect(controls.enabled).toBe(true);
+      expect(camera.position.y).toBeGreaterThanOrEqual(1);
+
+      // Simulate OrbitControls update pushing camera below Y = 1 during a frame
+      controls.update = vi.fn(() => {
+        camera.position.y = -4;
+        return true;
+      });
+      (manager as unknown as { running: boolean }).running = true;
+      (manager as unknown as { handleFrame: (ts: number) => void }).handleFrame(16);
+      expect(camera.position.y).toBeGreaterThanOrEqual(1);
+
+      // Press 'O' again to return to Walk Mode at exact saved pose
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "O", code: "KeyO", bubbles: true }));
+
+      expect(manager.getViewMode()).toBe("walk");
+      expect(onViewModeChange).toHaveBeenLastCalledWith("walk");
+      expect(controls.enabled).toBe(false);
+      expect(spawnAtSpy).not.toHaveBeenCalled();
+
+      const restoredPos = playerController.getPosition();
+      expect(restoredPos.x).toBeCloseTo(18.5, 4);
+      expect(restoredPos.y).toBeCloseTo(3.9, 4);
+      expect(restoredPos.z).toBeCloseTo(-12.25, 4);
+      expect(playerController.getYaw()).toBeCloseTo(1.25, 4);
+      expect(playerController.getPitch()).toBeCloseTo(-0.35, 4);
+      expect(playerController.getCameraMode()).toBe("third-person");
+
+      manager.dispose();
+    });
+
+    it("renders GameHUD Overview button, hides reticle/prompt in overview mode, and dispatches viewer:toggle-overview", async () => {
+      useViewerStore.getState().reset();
+      useViewerStore.getState().setInteractPoints([
+        {
+          id: "INTERACT_lobby_g",
+          nodeName: "INTERACT_lobby_g",
+          label: "Lobby G",
+          position: [1, 0, 1],
+        },
+      ]);
+      useViewerStore.getState().setNearbyInteractId("INTERACT_lobby_g");
+
+      const container = document.createElement("div");
+      document.body.appendChild(container);
+      const root = createRoot(container);
+
+      await act(async () => {
+        root.render(
+          React.createElement(GameHUD, {
+            locationName: "F-Ville 3",
+            scenes: [makeSceneDto()],
+            activeSceneId: "scene-fville3",
+            onSelectScene: vi.fn(),
+          }),
+        );
+      });
+
+      const toggleBtn = container.querySelector(
+        '[data-testid="game-hud-overview-toggle"]',
+      ) as HTMLButtonElement | null;
+      expect(toggleBtn).not.toBeNull();
+      expect(toggleBtn?.textContent).toContain("Overview [O]");
+      expect(container.querySelector('[data-testid="game-hud-controls-hint"]')?.textContent).toContain(
+        "Overview",
+      );
+      expect(container.querySelector('[data-testid="game-hud-reticle"]')).not.toBeNull();
+      expect(container.querySelector('[data-testid="game-hud-interact-prompt"]')).not.toBeNull();
+
+      const toggleDispatched = vi.fn();
+      window.addEventListener(VIEWER_TOGGLE_OVERVIEW_EVENT, toggleDispatched);
+      await act(async () => {
+        toggleBtn?.click();
+      });
+      expect(toggleDispatched).toHaveBeenCalledTimes(1);
+      window.removeEventListener(VIEWER_TOGGLE_OVERVIEW_EVENT, toggleDispatched);
+
+      await act(async () => {
+        window.dispatchEvent(
+          new CustomEvent(VIEWER_VIEW_MODE_CHANGE_EVENT, { detail: { mode: "overview" } }),
+        );
+      });
+
+      expect(toggleBtn?.textContent).toContain("Walk [O]");
+      expect(container.querySelector('[data-testid="game-hud-reticle"]')).toBeNull();
+      expect(container.querySelector('[data-testid="game-hud-interact-prompt"]')).toBeNull();
+
+      await act(async () => {
+        root.unmount();
+      });
     });
   });
 });
