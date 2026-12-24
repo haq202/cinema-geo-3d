@@ -15,7 +15,7 @@ export const DEFAULT_JUMP_SPEED = 6.2;
 export const DEFAULT_GRAVITY = 20.0;
 export const DEFAULT_MOUSE_SENSITIVITY = 0.0022;
 export const MAX_PLAYER_PITCH_RAD = Math.PI / 2 - 0.05;
-export const MIN_GROUND_NORMAL_Y = 0.5;
+export const MIN_GROUND_NORMAL_Y = 0.65;
 export const THIRD_PERSON_CAMERA_DISTANCE = 3.5;
 export const THIRD_PERSON_PIVOT_HEIGHT = 1.45;
 export const THIRD_PERSON_MIN_DISTANCE = 0.4;
@@ -25,14 +25,15 @@ export const DEFAULT_AVATAR_URL = "/models/pochacco-avatar.glb";
 export const AVATAR_CROSSFADE_SEC = 0.18;
 export const DEFAULT_MIN_RESPAWN_Y = -5;
 export const DEFAULT_WORLD_BOUNDS_MARGIN = 6;
-export const MAX_STEP_UP_HEIGHT = 0.3;
-export const MIN_WALKABLE_SLOPE_NORMAL_Y = 0.65;
+export const MAX_STEP_UP_HEIGHT = 0.35;
+export const MIN_WALKABLE_SLOPE_NORMAL_Y = 0.75;
+export const MIN_COLLISION_SUBSTEPS = 4;
+export const MAX_SUBSTEPS = 16;
 export const PLAYER_RESPAWN_EVENT = "player:respawn";
 
 const MAX_SUBSTEP_SEC = 1 / 60;
-const MAX_SUBSTEPS = 12;
 const COLLIDER_SOLVER_ITERATIONS = 4;
-const GROUND_STICK_DISTANCE = 0.2;
+const GROUND_STICK_DISTANCE = 0.35;
 const RETICLE_ALIGN_DOT_THRESHOLD = 0.75;
 const EPSILON = 1e-6;
 
@@ -152,12 +153,18 @@ function countMeshTriangles(mesh: THREE.Mesh): number {
  */
 function buildStaticColliderBvh(meshes: readonly THREE.Mesh[]): BuiltColliderBvh | null {
   let totalTriangles = 0;
+  const seenMeshes = new Set<THREE.Mesh>();
   const validMeshes: THREE.Mesh[] = [];
 
   for (const mesh of meshes) {
-    if (!mesh || !mesh.isMesh) {
+    if (!mesh || (!mesh.isMesh && !(mesh as THREE.InstancedMesh).isInstancedMesh)) {
       continue;
     }
+    if (seenMeshes.has(mesh)) {
+      continue;
+    }
+    seenMeshes.add(mesh);
+    mesh.updateWorldMatrix(true, false);
     const tris = countMeshTriangles(mesh);
     if (tris > 0) {
       validMeshes.push(mesh);
@@ -222,7 +229,7 @@ function buildStaticColliderBvh(meshes: readonly THREE.Mesh[]): BuiltColliderBvh
   };
 
   for (const mesh of validMeshes) {
-    mesh.updateMatrixWorld(false);
+    mesh.updateWorldMatrix(true, false);
     const instanced = mesh as THREE.InstancedMesh;
     if (instanced.isInstancedMesh) {
       for (let i = 0; i < instanced.count; i += 1) {
@@ -1293,9 +1300,15 @@ export class PlayerController {
     const speed = this.isSprinting ? this.sprintSpeed : this.walkSpeed;
 
     const totalHorizontalDist = this.isMovingHorizontally ? speed * deltaSec : 0;
+    const totalVerticalDist = this.boundsTree ? Math.abs(this.velocity.y) * deltaSec : 0;
+    const maxStepDist = Math.max(totalHorizontalDist, totalVerticalDist);
     const minSubstepsForTime = Math.ceil(deltaSec / MAX_SUBSTEP_SEC);
-    const minSubstepsForDist = Math.ceil(totalHorizontalDist / (this.capsuleRadius * 0.5));
-    const substeps = clamp(Math.max(1, minSubstepsForTime, minSubstepsForDist), 1, MAX_SUBSTEPS);
+    const minSubstepsForDist = Math.ceil(maxStepDist / (this.capsuleRadius * 0.35));
+    const substeps = clamp(
+      Math.max(MIN_COLLISION_SUBSTEPS, minSubstepsForTime, minSubstepsForDist),
+      MIN_COLLISION_SUBSTEPS,
+      MAX_SUBSTEPS,
+    );
     const stepDt = deltaSec / substeps;
 
     const startX = this.feetPosition.x;
@@ -1319,31 +1332,26 @@ export class PlayerController {
       const desiredDz = this.isMovingHorizontally ? this.scratchMoveDir.z * speed * stepDt : 0;
       const desiredDist = Math.hypot(desiredDx, desiredDz);
 
-      if (this.boundsTree) {
-        this.velocity.y -= this.gravity * stepDt;
-      } else {
+      if (!this.boundsTree) {
         this.velocity.y = 0;
+        if (this.isMovingHorizontally) {
+          this.feetPosition.x += desiredDx;
+          this.feetPosition.z += desiredDz;
+        }
+        continue;
       }
 
+      // Phase 1: Horizontal movement, horizontal wall pushout, and walkable slope lift
+      let hitGround = false;
       if (this.isMovingHorizontally) {
         this.feetPosition.x += desiredDx;
         this.feetPosition.z += desiredDz;
       }
-      this.feetPosition.y += this.velocity.y * stepDt;
-
-      if (!this.boundsTree) {
-        continue;
+      if (this.resolveCapsuleCollisions(jumpedThisStep, wasGrounded)) {
+        hitGround = true;
       }
 
-      let hitGround = this.resolveCapsuleCollisions(jumpedThisStep, wasGrounded);
-
-      if (!hitGround && wasGrounded && !jumpedThisStep && this.velocity.y <= 0) {
-        if (this.stickToGround(GROUND_STICK_DISTANCE)) {
-          hitGround = true;
-          this.velocity.y = 0;
-        }
-      }
-
+      let steppedUp = false;
       if (
         wasGrounded &&
         !jumpedThisStep &&
@@ -1354,8 +1362,8 @@ export class PlayerController {
           this.feetPosition.x - preMoveX,
           this.feetPosition.z - preMoveZ,
         );
-        if (actualDist < desiredDist * 0.85) {
-          const steppedUp = this.tryStepUp(
+        if (actualDist < desiredDist * 0.98) {
+          steppedUp = this.tryStepUp(
             preMoveX,
             preMoveY,
             preMoveZ,
@@ -1369,6 +1377,23 @@ export class PlayerController {
             hitGround,
           );
           if (steppedUp) {
+            hitGround = true;
+            this.velocity.y = 0;
+          }
+        }
+      }
+
+      // Phase 2: Vertical gravity/jump integration and ground/ceiling resolution
+      if (!steppedUp) {
+        this.velocity.y -= this.gravity * stepDt;
+        this.feetPosition.y += this.velocity.y * stepDt;
+
+        if (this.resolveCapsuleCollisions(jumpedThisStep, true)) {
+          hitGround = true;
+        }
+
+        if (!hitGround && wasGrounded && !jumpedThisStep && this.velocity.y <= 0) {
+          if (this.stickToGround(GROUND_STICK_DISTANCE)) {
             hitGround = true;
             this.velocity.y = 0;
           }
@@ -1402,6 +1427,47 @@ export class PlayerController {
     return hit === null;
   }
 
+  private doesCapsuleIntersectBvh(
+    x: number,
+    y: number,
+    z: number,
+    requireWalkableTriangle = false,
+  ): boolean {
+    if (!this.boundsTree) {
+      return false;
+    }
+    const r = this.capsuleRadius;
+    const h = this.capsuleHeight;
+    this.scratchSegment.start.set(x, y + r, z);
+    this.scratchSegment.end.set(x, y + h - r, z);
+    this.scratchBox.min.set(x - r - 0.02, y - 0.02, z - r - 0.02);
+    this.scratchBox.max.set(x + r + 0.02, y + h + 0.02, z + r + 0.02);
+
+    let hit = false;
+    this.boundsTree.shapecast({
+      intersectsBounds: (box) => box.intersectsBox(this.scratchBox),
+      intersectsTriangle: (tri) => {
+        const dist = tri.closestPointToSegment(
+          this.scratchSegment,
+          this.scratchTriPoint,
+          this.scratchCapPoint,
+        );
+        if (dist >= r - 1e-4) {
+          return false;
+        }
+        if (requireWalkableTriangle) {
+          tri.getNormal(this.scratchTriNormal);
+          if (Math.abs(this.scratchTriNormal.y) < MIN_WALKABLE_SLOPE_NORMAL_Y) {
+            return false;
+          }
+        }
+        hit = true;
+        return true;
+      },
+    });
+    return hit;
+  }
+
   private tryStepUp(
     preMoveX: number,
     preMoveY: number,
@@ -1426,54 +1492,54 @@ export class PlayerController {
       return false;
     };
 
-    this.feetPosition.set(
-      preMoveX + desiredDx,
-      preMoveY + MAX_STEP_UP_HEIGHT,
-      preMoveZ + desiredDz,
-    );
+    const highY = preMoveY + MAX_STEP_UP_HEIGHT;
+    this.feetPosition.set(preMoveX + desiredDx, highY, preMoveZ + desiredDz);
     this.resolveCapsuleCollisions(true, false);
 
-    const candidateDist = Math.hypot(
-      this.feetPosition.x - preMoveX,
-      this.feetPosition.z - preMoveZ,
-    );
+    if (this.feetPosition.y < highY - 0.05) {
+      return restoreNormal();
+    }
+
+    const candX = this.feetPosition.x;
+    const candZ = this.feetPosition.z;
+    const candidateDist = Math.hypot(candX - preMoveX, candZ - preMoveZ);
     if (candidateDist <= normalActualDist + 1e-4) {
       return restoreNormal();
     }
 
-    this.scratchRay.origin.set(
-      this.feetPosition.x,
-      this.feetPosition.y + 0.1,
-      this.feetPosition.z,
-    );
-    this.scratchRay.direction.set(0, -1, 0);
-    const floorHit = this.boundsTree.raycastFirst(
-      this.scratchRay,
-      THREE.DoubleSide,
-      0.02,
-      MAX_STEP_UP_HEIGHT + 0.18,
-    );
-    if (!floorHit || !floorHit.face || Math.abs(floorHit.face.normal.y) < MIN_GROUND_NORMAL_Y) {
+    if (this.doesCapsuleIntersectBvh(candX, highY, candZ)) {
       return restoreNormal();
     }
 
-    const stepGroundY = this.scratchRay.origin.y - floorHit.distance;
-    const stepDeltaY = stepGroundY - preMoveY;
-    if (stepDeltaY <= 0.005 || stepDeltaY > MAX_STEP_UP_HEIGHT + 0.02) {
+    let low = preMoveY;
+    let high = highY;
+    if (!this.doesCapsuleIntersectBvh(candX, low, candZ)) {
       return restoreNormal();
     }
 
-    this.feetPosition.y = stepGroundY;
-    this.resolveCapsuleCollisions(false, false);
+    for (let i = 0; i < 8; i += 1) {
+      const mid = (low + high) * 0.5;
+      if (this.doesCapsuleIntersectBvh(candX, mid, candZ)) {
+        low = mid;
+      } else {
+        high = mid;
+      }
+    }
 
-    const finalDist = Math.hypot(
-      this.feetPosition.x - preMoveX,
-      this.feetPosition.z - preMoveZ,
-    );
-    if (
-      finalDist <= normalActualDist + 1e-4 ||
-      this.feetPosition.y - preMoveY > MAX_STEP_UP_HEIGHT + 0.04
-    ) {
+    const stepDeltaY = high - preMoveY;
+    if (stepDeltaY <= 0.002 || stepDeltaY > MAX_STEP_UP_HEIGHT + 0.01) {
+      return restoreNormal();
+    }
+
+    // Verify the surface supporting the capsule at the step height is walkable (not a steep wall)
+    if (!this.doesCapsuleIntersectBvh(candX, Math.max(preMoveY, high - 0.008), candZ, true)) {
+      return restoreNormal();
+    }
+
+    this.feetPosition.set(candX, high, candZ);
+    this.resolveCapsuleCollisions(false, true);
+
+    if (this.feetPosition.y - preMoveY > MAX_STEP_UP_HEIGHT + 0.02) {
       return restoreNormal();
     }
 
@@ -1545,8 +1611,8 @@ export class PlayerController {
             );
           }
 
-          // Prevent steep non-walkable walls from lifting the capsule upward
-          if (this.scratchPushDelta.y > 0 && this.scratchPushDelta.y < MIN_GROUND_NORMAL_Y) {
+          // Prevent steep non-walkable walls/overhangs from pushing the capsule vertically
+          if (Math.abs(this.scratchPushDelta.y) < MIN_GROUND_NORMAL_Y) {
             const horizLenSq =
               this.scratchPushDelta.x * this.scratchPushDelta.x +
               this.scratchPushDelta.z * this.scratchPushDelta.z;

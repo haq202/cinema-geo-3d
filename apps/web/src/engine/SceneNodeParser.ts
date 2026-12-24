@@ -3,7 +3,10 @@ import * as THREE from "three";
 export const SPAWN_POINT_NODE_NAME = "SPAWN_POINT";
 export const COLLIDER_NODE_PREFIX = "COLLIDER_";
 export const INTERACT_NODE_PREFIX = "INTERACT_";
+export const NOCOL_NODE_PREFIX = "NOCOL_";
 export const DEFAULT_SPAWN_HEIGHT_M = 1.75;
+
+const AVATAR_NODE_NAMES = new Set(["PlayerAvatar", "ProceduralAvatar"]);
 
 export interface ParsedSpawnPoint {
   found: boolean;
@@ -31,7 +34,21 @@ export interface ParsedSceneNodes {
 }
 
 function isMeshObject(obj: THREE.Object3D): obj is THREE.Mesh {
-  return (obj as THREE.Mesh).isMesh === true;
+  return (
+    (obj as THREE.Mesh).isMesh === true ||
+    (obj as THREE.InstancedMesh).isInstancedMesh === true
+  );
+}
+
+function isNocolNodeName(name: string): boolean {
+  return (
+    name.length >= NOCOL_NODE_PREFIX.length &&
+    name.slice(0, NOCOL_NODE_PREFIX.length).toUpperCase() === NOCOL_NODE_PREFIX
+  );
+}
+
+function isAvatarNodeName(name: string): boolean {
+  return AVATAR_NODE_NAMES.has(name);
 }
 
 function createFallbackSpawnPoint(): ParsedSpawnPoint {
@@ -109,15 +126,17 @@ export function formatInteractLabel(nodeName: string): string {
 
 /**
  * Parses `SPAWN_POINT`, `COLLIDER_*`, and `INTERACT_*` conventions from a loaded Three.js scene.
+ * Merges both explicit `COLLIDER_*` meshes and visible solid meshes into `colliderMeshes`
+ * while excluding `NOCOL_*`, `INTERACT_*`, `SPAWN_POINT`, avatar, and hidden nodes.
  */
 export function parseSceneNodes(root: THREE.Object3D): ParsedSceneNodes {
-  root.updateMatrixWorld(true);
+  root.updateWorldMatrix(true, true);
 
   let spawnNode: THREE.Object3D | null = null;
   const explicitColliderSet = new Set<THREE.Mesh>();
   const explicitColliders: THREE.Mesh[] = [];
-  const fallbackColliderSet = new Set<THREE.Mesh>();
-  const fallbackColliders: THREE.Mesh[] = [];
+  const mergedColliderSet = new Set<THREE.Mesh>();
+  const mergedColliders: THREE.Mesh[] = [];
   const interactPoints: ParsedInteractPoint[] = [];
   const interactIdCounts = new Map<string, number>();
 
@@ -125,6 +144,7 @@ export function parseSceneNodes(root: THREE.Object3D): ParsedSceneNodes {
     node: THREE.Object3D,
     parentVisible: boolean,
     inColliderSubtree: boolean,
+    inExcludedColliderSubtree: boolean,
     parentInteractName: string | null,
   ): void => {
     const name = typeof node.name === "string" ? node.name : "";
@@ -135,21 +155,31 @@ export function parseSceneNodes(root: THREE.Object3D): ParsedSceneNodes {
     }
 
     const effectivelyVisible = parentVisible && node.visible;
+    const isExcludedColliderSubtree =
+      inExcludedColliderSubtree ||
+      isNocolNodeName(name) ||
+      name.startsWith(INTERACT_NODE_PREFIX) ||
+      name === SPAWN_POINT_NODE_NAME ||
+      isAvatarNodeName(name);
 
     if (!spawnNode && name === SPAWN_POINT_NODE_NAME) {
       spawnNode = node;
     }
 
-    if (isMeshObject(node)) {
+    if (isMeshObject(node) && !isExcludedColliderSubtree) {
       if (isExplicitColliderNode) {
         if (!explicitColliderSet.has(node)) {
           explicitColliderSet.add(node);
           explicitColliders.push(node);
         }
+        if (!mergedColliderSet.has(node)) {
+          mergedColliderSet.add(node);
+          mergedColliders.push(node);
+        }
       } else if (effectivelyVisible) {
-        if (!fallbackColliderSet.has(node)) {
-          fallbackColliderSet.add(node);
-          fallbackColliders.push(node);
+        if (!mergedColliderSet.has(node)) {
+          mergedColliderSet.add(node);
+          mergedColliders.push(node);
         }
       }
     }
@@ -191,18 +221,24 @@ export function parseSceneNodes(root: THREE.Object3D): ParsedSceneNodes {
 
     for (const child of node.children) {
       if (child) {
-        visit(child, effectivelyVisible, isExplicitColliderNode, nextInteractParent);
+        visit(
+          child,
+          effectivelyVisible,
+          isExplicitColliderNode,
+          isExcludedColliderSubtree,
+          nextInteractParent,
+        );
       }
     }
   };
 
-  visit(root, true, false, null);
+  visit(root, true, false, false, null);
 
   const hasExplicitColliders = explicitColliders.length > 0;
 
   return {
     spawnPoint: spawnNode ? extractSpawnPoint(spawnNode) : createFallbackSpawnPoint(),
-    colliderMeshes: hasExplicitColliders ? explicitColliders : fallbackColliders,
+    colliderMeshes: mergedColliders,
     hasExplicitColliders,
     interactPoints,
   };

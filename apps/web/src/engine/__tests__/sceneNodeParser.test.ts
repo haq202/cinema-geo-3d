@@ -64,8 +64,9 @@ describe("SceneNodeParser", () => {
     expect(parsed.spawnPoint.yaw).toBe(0);
   });
 
-  it("hides COLLIDER_* nodes/meshes and collects only collider meshes when present", () => {
+  it("hides COLLIDER_* nodes/meshes and merges explicit colliders with visible solid meshes while excluding NOCOL_*, INTERACT_*, SPAWN_POINT, avatar, and hidden nodes", () => {
     const root = new THREE.Group();
+    const updateWorldSpy = vi.spyOn(root, "updateWorldMatrix");
 
     const visualBuilding = new THREE.Mesh(
       new THREE.BoxGeometry(4, 4, 4),
@@ -73,6 +74,14 @@ describe("SceneNodeParser", () => {
     );
     visualBuilding.name = "F_Ville_3_Concrete";
     root.add(visualBuilding);
+
+    const instancedTrees = new THREE.InstancedMesh(
+      new THREE.BoxGeometry(1, 3, 1),
+      new THREE.MeshBasicMaterial(),
+      2,
+    );
+    instancedTrees.name = "CampusTrees";
+    root.add(instancedTrees);
 
     const colliderGround = new THREE.Mesh(
       new THREE.BoxGeometry(20, 0.5, 20),
@@ -96,15 +105,108 @@ describe("SceneNodeParser", () => {
     colliderWallsGroup.add(wallPartA, wallPartB);
     root.add(colliderWallsGroup);
 
+    // Excluded non-solid / special nodes & subtrees
+    const nocolDoorway = new THREE.Mesh(
+      new THREE.BoxGeometry(2, 2.4, 0.5),
+      new THREE.MeshBasicMaterial(),
+    );
+    nocolDoorway.name = "NOCOL_DoorwayVoid";
+
+    const nocolLowerGroup = new THREE.Group();
+    nocolLowerGroup.name = "nocol_decorative_markers";
+    const nocolChild = new THREE.Mesh(
+      new THREE.BoxGeometry(1, 1, 1),
+      new THREE.MeshBasicMaterial(),
+    );
+    nocolChild.name = "RibbonMarker";
+    nocolLowerGroup.add(nocolChild);
+
+    const interactGroup = new THREE.Group();
+    interactGroup.name = "INTERACT_kiosk";
+    const interactChild = new THREE.Mesh(
+      new THREE.BoxGeometry(1, 1, 1),
+      new THREE.MeshBasicMaterial(),
+    );
+    interactChild.name = "KioskMesh";
+    interactGroup.add(interactChild);
+
+    const spawnGroup = new THREE.Group();
+    spawnGroup.name = "SPAWN_POINT";
+    const spawnMarker = new THREE.Mesh(
+      new THREE.BoxGeometry(0.5, 0.5, 0.5),
+      new THREE.MeshBasicMaterial(),
+    );
+    spawnMarker.name = "SpawnGizmo";
+    spawnGroup.add(spawnMarker);
+
+    const playerAvatarGroup = new THREE.Group();
+    playerAvatarGroup.name = "PlayerAvatar";
+    const playerAvatarMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(0.5, 1.35, 0.5),
+      new THREE.MeshBasicMaterial(),
+    );
+    playerAvatarGroup.add(playerAvatarMesh);
+
+    const proceduralAvatarGroup = new THREE.Group();
+    proceduralAvatarGroup.name = "ProceduralAvatar";
+    const proceduralAvatarMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(0.5, 1.75, 0.5),
+      new THREE.MeshBasicMaterial(),
+    );
+    proceduralAvatarGroup.add(proceduralAvatarMesh);
+
+    const hiddenHelper = new THREE.Mesh(
+      new THREE.BoxGeometry(1, 1, 1),
+      new THREE.MeshBasicMaterial(),
+    );
+    hiddenHelper.name = "HiddenHelper";
+    hiddenHelper.visible = false;
+
+    const hiddenParent = new THREE.Group();
+    hiddenParent.visible = false;
+    const childUnderHiddenParent = new THREE.Mesh(
+      new THREE.BoxGeometry(1, 1, 1),
+      new THREE.MeshBasicMaterial(),
+    );
+    hiddenParent.add(childUnderHiddenParent);
+
+    root.add(
+      nocolDoorway,
+      nocolLowerGroup,
+      interactGroup,
+      spawnGroup,
+      playerAvatarGroup,
+      proceduralAvatarGroup,
+      hiddenHelper,
+      hiddenParent,
+    );
+
     const parsed = parseSceneNodes(root);
 
+    expect(updateWorldSpy).toHaveBeenCalledWith(true, true);
     expect(parsed.hasExplicitColliders).toBe(true);
-    expect(parsed.colliderMeshes).toEqual([colliderGround, wallPartA, wallPartB]);
+    expect(parsed.colliderMeshes).toEqual([
+      visualBuilding,
+      instancedTrees,
+      colliderGround,
+      wallPartA,
+      wallPartB,
+    ]);
+    expect(parsed.colliderMeshes).not.toContain(nocolDoorway);
+    expect(parsed.colliderMeshes).not.toContain(nocolChild);
+    expect(parsed.colliderMeshes).not.toContain(interactChild);
+    expect(parsed.colliderMeshes).not.toContain(spawnMarker);
+    expect(parsed.colliderMeshes).not.toContain(playerAvatarMesh);
+    expect(parsed.colliderMeshes).not.toContain(proceduralAvatarMesh);
+    expect(parsed.colliderMeshes).not.toContain(hiddenHelper);
+    expect(parsed.colliderMeshes).not.toContain(childUnderHiddenParent);
+
     expect(colliderGround.visible).toBe(false);
     expect(colliderWallsGroup.visible).toBe(false);
     expect(wallPartA.visible).toBe(false);
     expect(wallPartB.visible).toBe(false);
     expect(visualBuilding.visible).toBe(true);
+    expect(instancedTrees.visible).toBe(true);
   });
 
   it("falls back to visible renderable meshes when COLLIDER_* nodes are absent", () => {

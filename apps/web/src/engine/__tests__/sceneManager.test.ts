@@ -533,16 +533,31 @@ describe("SceneManager", () => {
     const parsedEvents: ParsedSceneNodes[] = [];
 
     const first = makeLoadedAsset("/storage/scenes/annotated.glb", [0, 0, 0]);
+    const testSolidMesh = first.asset.scene.getObjectByName("TestMesh") as THREE.Mesh;
     const spawn = new THREE.Object3D();
     spawn.name = "SPAWN_POINT";
     spawn.position.set(12, 1.7, 0);
     spawn.rotation.y = Math.PI / 2;
     const collider = new THREE.Mesh(new THREE.BoxGeometry(8, 0.5, 8), new THREE.MeshBasicMaterial());
     collider.name = "COLLIDER_Ground";
+    const instancedColumn = new THREE.InstancedMesh(
+      new THREE.BoxGeometry(1, 3, 1),
+      new THREE.MeshBasicMaterial(),
+      2,
+    );
+    instancedColumn.name = "ColumnInstances";
+    const nocolVoid = new THREE.Mesh(new THREE.BoxGeometry(2, 2.5, 0.5), new THREE.MeshBasicMaterial());
+    nocolVoid.name = "NOCOL_DoorwayVoid";
     const interact = new THREE.Object3D();
     interact.name = "INTERACT_main_lobby";
     interact.position.set(20, 1.6, 0);
-    first.asset.scene.add(spawn, collider, interact);
+    const interactMarker = new THREE.Mesh(new THREE.BoxGeometry(0.5, 1, 0.5), new THREE.MeshBasicMaterial());
+    interactMarker.name = "KioskMarker";
+    interact.add(interactMarker);
+    const hiddenHelper = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial());
+    hiddenHelper.name = "HiddenHelper";
+    hiddenHelper.visible = false;
+    first.asset.scene.add(spawn, collider, instancedColumn, nocolVoid, interact, hiddenHelper);
 
     const second = makeLoadedAsset("/storage/scenes/second.glb", [0, 0, 0]);
 
@@ -572,7 +587,11 @@ describe("SceneManager", () => {
     expect(cached?.spawnPoint.found).toBe(true);
     expect(cached?.spawnPoint.position.toArray()).toEqual([12, 1.7, 0]);
     expect(cached?.spawnPoint.yaw).toBeCloseTo(Math.PI / 2, 5);
-    expect(cached?.colliderMeshes).toEqual([collider]);
+    expect(cached?.hasExplicitColliders).toBe(true);
+    expect(cached?.colliderMeshes).toEqual([testSolidMesh, collider, instancedColumn]);
+    expect(cached?.colliderMeshes).not.toContain(nocolVoid);
+    expect(cached?.colliderMeshes).not.toContain(interactMarker);
+    expect(cached?.colliderMeshes).not.toContain(hiddenHelper);
     expect(collider.visible).toBe(false);
     expect(cached?.interactPoints).toHaveLength(1);
     expect(cached?.interactPoints[0]?.label).toBe("Main Lobby");
