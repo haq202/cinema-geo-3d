@@ -1,0 +1,1462 @@
+{
+  "project": "FPT F-Ville 3 Campus (TTT Architects — Giải Bạc Giải thưởng KTQG 2024–2025)",
+  "source_article": {
+    "article_url": "https://kienviet.net/2025/9/22/fpt-f-ville-3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-ttt-architects",
+    "html_bytes": 2622,
+    "api_url": "https://api.kienviet.net/api/v1/post/show/fpt-f-ville-3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-ttt-architects",
+    "post_id": 19696,
+    "title": "FPT F-VILLE 3 CAMPUS: Khi nội thất kể chuyện – Từ làng lớn lên |  TTT Architects",
+    "published_at": "2025-09-22 03:00:00",
+    "information": [
+      {
+        "name": "Tên công trình",
+        "value": "FPT F-Ville 3 Campus"
+      },
+      {
+        "name": "Diện tích khu đất (m<sup>2</sup>)",
+        "value": "4,4 ha"
+      },
+      {
+        "name": "KTS chủ trì",
+        "value": [
+          {
+            "name": "Nguyễn Đức Vinh và nhóm cộng sự",
+            "path": "noPath"
+          }
+        ]
+      },
+      {
+        "name": "Đơn vị thiết kế",
+        "value": [
+          {
+            "name": "TTT Architects",
+            "path": "/don-vi-thiet-ke/ttt-architects/13025"
+          }
+        ]
+      },
+      {
+        "name": "Năm hoàn thành",
+        "value": "2024"
+      },
+      {
+        "name": "Giải thưởng",
+        "value": "Giải Bạc Giải thưởng KTQG 2024 - 2025"
+      }
+    ]
+  },
+  "stats": {
+    "candidates_discovered": 75,
+    "downloaded_unique": 43,
+    "duplicates_skipped": 32,
+    "download_errors": 0,
+    "total_bytes": 5206164
+  },
+  "duplicates": [
+    {
+      "dropped_url": "https://static.kienviet.net/storage/uploads/2025/09/kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-1-1758506453.jpg",
+      "dropped_dims": "1200x495",
+      "kept_url": "https://static.kienviet.net/storage/uploads/2025/09/kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-1-1758506168.jpg",
+      "kept_dims": "1920x792",
+      "reason": "lower_resolution_or_quality_duplicate"
+    },
+    {
+      "dropped_url": "https://static.kienviet.net/storage/uploads/2025/09/kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-2-1758506453.jpg",
+      "dropped_dims": "1200x450",
+      "kept_url": "https://static.kienviet.net/storage/uploads/2025/09/kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-2-1758504949.jpg",
+      "kept_dims": "1920x720",
+      "reason": "lower_resolution_or_quality_duplicate"
+    },
+    {
+      "dropped_url": "https://static.kienviet.net/storage/uploads/2025/09/kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-3-1758506453.jpg",
+      "dropped_dims": "1200x400",
+      "kept_url": "https://static.kienviet.net/storage/uploads/2025/09/kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-3-1758505912.jpg",
+      "kept_dims": "1920x640",
+      "reason": "lower_resolution_or_quality_duplicate"
+    },
+    {
+      "dropped_url": "https://static.kienviet.net/storage/uploads/2025/09/kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-4-1758506453.jpg",
+      "dropped_dims": "1200x395",
+      "kept_url": "https://static.kienviet.net/storage/uploads/2025/09/kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-4-1758505954.jpg",
+      "kept_dims": "1920x633",
+      "reason": "lower_resolution_or_quality_duplicate"
+    },
+    {
+      "dropped_url": "https://static.kienviet.net/storage/uploads/2025/09/kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-5-1758506454.jpg",
+      "dropped_dims": "1200x533",
+      "kept_url": "https://static.kienviet.net/storage/uploads/2025/09/kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-5-1758506023.jpg",
+      "kept_dims": "1920x853",
+      "reason": "lower_resolution_or_quality_duplicate"
+    },
+    {
+      "dropped_url": "https://static.kienviet.net/storage/uploads/2025/09/kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-6-1758506454.jpg",
+      "dropped_dims": "1200x473",
+      "kept_url": "https://static.kienviet.net/storage/uploads/2025/09/kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-6-1758506011.jpg",
+      "kept_dims": "1920x757",
+      "reason": "lower_resolution_or_quality_duplicate"
+    },
+    {
+      "dropped_url": "https://static.kienviet.net/storage/uploads/2025/09/kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-2-1758506761.jpg",
+      "dropped_dims": "1200x423",
+      "kept_url": "https://static.kienviet.net/storage/uploads/2025/09/kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-8-1758506454.jpg",
+      "kept_dims": "1200x423",
+      "reason": "lower_resolution_or_quality_duplicate"
+    },
+    {
+      "dropped_url": "https://static.kienviet.net/storage/uploads/2025/09/kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-5-1758506762.jpg",
+      "dropped_dims": "1200x423",
+      "kept_url": "https://static.kienviet.net/storage/uploads/2025/09/kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-10-1758506454.jpg",
+      "kept_dims": "1200x423",
+      "reason": "lower_resolution_or_quality_duplicate"
+    },
+    {
+      "dropped_url": "https://static.kienviet.net/storage/uploads/2025/09/kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-6-1758506762.jpg",
+      "dropped_dims": "1200x423",
+      "kept_url": "https://static.kienviet.net/storage/uploads/2025/09/kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-11-1758506455.jpg",
+      "kept_dims": "1200x423",
+      "reason": "lower_resolution_or_quality_duplicate"
+    },
+    {
+      "dropped_url": "https://static.kienviet.net/storage/uploads/2025/09/kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-8-1758506763.jpg",
+      "dropped_dims": "1200x423",
+      "kept_url": "https://static.kienviet.net/storage/uploads/2025/09/kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-13-1758506455.jpg",
+      "kept_dims": "1200x423",
+      "reason": "lower_resolution_or_quality_duplicate"
+    },
+    {
+      "dropped_url": "https://static.kienviet.net/storage/uploads/2025/09/kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-12-1758506763.jpg",
+      "dropped_dims": "1200x423",
+      "kept_url": "https://static.kienviet.net/storage/uploads/2025/09/kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-15-1758506455.jpg",
+      "kept_dims": "1200x423",
+      "reason": "lower_resolution_or_quality_duplicate"
+    },
+    {
+      "dropped_url": "https://static.kienviet.net/storage/uploads/2025/09/kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-13-1758506763.jpg",
+      "dropped_dims": "1200x423",
+      "kept_url": "https://static.kienviet.net/storage/uploads/2025/09/kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-16-1758506455.jpg",
+      "kept_dims": "1200x423",
+      "reason": "lower_resolution_or_quality_duplicate"
+    },
+    {
+      "dropped_url": "https://static.kienviet.net/storage/uploads/2025/09/kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-14-1758506764.jpg",
+      "dropped_dims": "1200x423",
+      "kept_url": "https://static.kienviet.net/storage/uploads/2025/09/kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-17-1758506456.jpg",
+      "kept_dims": "1200x423",
+      "reason": "lower_resolution_or_quality_duplicate"
+    },
+    {
+      "dropped_url": "https://static.kienviet.net/storage/uploads/2025/09/kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-15-1758506764.jpg",
+      "dropped_dims": "1200x423",
+      "kept_url": "https://static.kienviet.net/storage/uploads/2025/09/kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-18-1758506456.jpg",
+      "kept_dims": "1200x423",
+      "reason": "lower_resolution_or_quality_duplicate"
+    },
+    {
+      "dropped_url": "https://static.kienviet.net/storage/uploads/2025/09/kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-17-1758506764.jpg",
+      "dropped_dims": "1200x423",
+      "kept_url": "https://static.kienviet.net/storage/uploads/2025/09/kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-19-1758506456.jpg",
+      "kept_dims": "1200x423",
+      "reason": "lower_resolution_or_quality_duplicate"
+    },
+    {
+      "dropped_url": "https://static.kienviet.net/storage/uploads/2025/09/kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-18-1758506764.jpg",
+      "dropped_dims": "1200x423",
+      "kept_url": "https://static.kienviet.net/storage/uploads/2025/09/kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-20-1758506456.jpg",
+      "kept_dims": "1200x423",
+      "reason": "lower_resolution_or_quality_duplicate"
+    },
+    {
+      "dropped_url": "https://static.kienviet.net/storage/uploads/2025/09/kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-19-1758506765.jpg",
+      "dropped_dims": "1200x423",
+      "kept_url": "https://static.kienviet.net/storage/uploads/2025/09/kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-21-1758506456.jpg",
+      "kept_dims": "1200x423",
+      "reason": "lower_resolution_or_quality_duplicate"
+    },
+    {
+      "dropped_url": "https://static.kienviet.net/storage/uploads/2025/09/kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-20-1758506765.jpg",
+      "dropped_dims": "1200x423",
+      "kept_url": "https://static.kienviet.net/storage/uploads/2025/09/kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-22-1758506457.jpg",
+      "kept_dims": "1200x423",
+      "reason": "lower_resolution_or_quality_duplicate"
+    },
+    {
+      "dropped_url": "https://static.kienviet.net/storage/uploads/2025/09/kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-21-1758506765.jpg",
+      "dropped_dims": "1200x423",
+      "kept_url": "https://static.kienviet.net/storage/uploads/2025/09/kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-23-1758506457.jpg",
+      "kept_dims": "1200x423",
+      "reason": "lower_resolution_or_quality_duplicate"
+    },
+    {
+      "dropped_url": "https://static.kienviet.net/storage/uploads/2025/09/kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-22-1758506765.jpg",
+      "dropped_dims": "1200x423",
+      "kept_url": "https://static.kienviet.net/storage/uploads/2025/09/kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-24-1758506457.jpg",
+      "kept_dims": "1200x423",
+      "reason": "lower_resolution_or_quality_duplicate"
+    },
+    {
+      "dropped_url": "https://static.kienviet.net/storage/uploads/2025/09/kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-23-1758506765.jpg",
+      "dropped_dims": "1200x423",
+      "kept_url": "https://static.kienviet.net/storage/uploads/2025/09/kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-25-1758506457.jpg",
+      "kept_dims": "1200x423",
+      "reason": "lower_resolution_or_quality_duplicate"
+    },
+    {
+      "dropped_url": "https://static.kienviet.net/storage/uploads/2025/09/kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-25-1758506766.jpg",
+      "dropped_dims": "1200x423",
+      "kept_url": "https://static.kienviet.net/storage/uploads/2025/09/kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-26-1758506457.jpg",
+      "kept_dims": "1200x423",
+      "reason": "lower_resolution_or_quality_duplicate"
+    },
+    {
+      "dropped_url": "https://static.kienviet.net/storage/uploads/2025/09/kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-26-1758506766.jpg",
+      "dropped_dims": "1200x423",
+      "kept_url": "https://static.kienviet.net/storage/uploads/2025/09/kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-27-1758506457.jpg",
+      "kept_dims": "1200x423",
+      "reason": "lower_resolution_or_quality_duplicate"
+    },
+    {
+      "dropped_url": "https://static.kienviet.net/storage/uploads/2025/09/kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-27-1758506766.jpg",
+      "dropped_dims": "1200x423",
+      "kept_url": "https://static.kienviet.net/storage/uploads/2025/09/kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-28-1758506458.jpg",
+      "kept_dims": "1200x423",
+      "reason": "lower_resolution_or_quality_duplicate"
+    },
+    {
+      "dropped_url": "https://static.kienviet.net/storage/uploads/2025/09/kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-28-1758506766.jpg",
+      "dropped_dims": "1200x423",
+      "kept_url": "https://static.kienviet.net/storage/uploads/2025/09/kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-29-1758506458.jpg",
+      "kept_dims": "1200x423",
+      "reason": "lower_resolution_or_quality_duplicate"
+    },
+    {
+      "dropped_url": "https://static.kienviet.net/storage/uploads/2025/09/kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-29-1758506766.jpg",
+      "dropped_dims": "1200x423",
+      "kept_url": "https://static.kienviet.net/storage/uploads/2025/09/kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-30-1758506458.jpg",
+      "kept_dims": "1200x423",
+      "reason": "lower_resolution_or_quality_duplicate"
+    },
+    {
+      "dropped_url": "https://static.kienviet.net/storage/uploads/2025/09/kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-30-1758506766.jpg",
+      "dropped_dims": "1200x423",
+      "kept_url": "https://static.kienviet.net/storage/uploads/2025/09/kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-31-1758506458.jpg",
+      "kept_dims": "1200x423",
+      "reason": "lower_resolution_or_quality_duplicate"
+    },
+    {
+      "dropped_url": "https://static.kienviet.net/storage/uploads/2025/09/kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-31-1758506767.jpg",
+      "dropped_dims": "1200x423",
+      "kept_url": "https://static.kienviet.net/storage/uploads/2025/09/kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-32-1758506760.jpg",
+      "kept_dims": "1200x423",
+      "reason": "lower_resolution_or_quality_duplicate"
+    },
+    {
+      "dropped_url": "https://static.kienviet.net/storage/uploads/2025/09/kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-32-1758506767.jpg",
+      "dropped_dims": "1200x423",
+      "kept_url": "https://static.kienviet.net/storage/uploads/2025/09/kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-33-1758506761.jpg",
+      "kept_dims": "1200x423",
+      "reason": "lower_resolution_or_quality_duplicate"
+    },
+    {
+      "dropped_url": "https://static.kienviet.net/storage/uploads/2025/09/kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-33-1758506767.jpg",
+      "dropped_dims": "1200x423",
+      "kept_url": "https://static.kienviet.net/storage/uploads/2025/09/kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-34-1758506761.jpg",
+      "kept_dims": "1200x423",
+      "reason": "lower_resolution_or_quality_duplicate"
+    },
+    {
+      "dropped_url": "https://static.kienviet.net/storage/uploads/2025/09/kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-34-1758506767.jpg",
+      "dropped_dims": "1200x423",
+      "kept_url": "https://static.kienviet.net/storage/uploads/2025/09/kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-35-1758506761.jpg",
+      "kept_dims": "1200x423",
+      "reason": "lower_resolution_or_quality_duplicate"
+    },
+    {
+      "dropped_url": "https://static.kienviet.net/storage/uploads/2025/09/kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-35-1758506767.jpg",
+      "dropped_dims": "1200x423",
+      "kept_url": "https://static.kienviet.net/storage/uploads/2025/09/kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-36-1758506761.jpg",
+      "kept_dims": "1200x423",
+      "reason": "lower_resolution_or_quality_duplicate"
+    }
+  ],
+  "images": [
+    {
+      "index": 1,
+      "filename": "01-kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-1-1758506168.jpg",
+      "source_url": "https://static.kienviet.net/storage/uploads/2025/09/kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-1-1758506168.jpg",
+      "source_section": "thumbnail",
+      "original_name": "",
+      "caption": "Article cover hero image",
+      "width": 1920,
+      "height": 792,
+      "bytes": 214927,
+      "sha256": "ee67b2d20a8dfa58bc61462f26e38525879b9a6f201738e9febdafc0c31844dd",
+      "category": "lobby",
+      "zones_covered": [
+        "Sảnh A (Access To The Future)",
+        "Sảnh lễ tân (168 m²)"
+      ],
+      "architectural_notes": "Thể hiện ngôn ngữ Tương phản (Contrast) & Chuyển đổi (Convert) giữa vật liệu gỗ ấm áp (truyền thống/làng) và mảng xám–trắng hiện đại (công nghệ tương lai).",
+      "board_title": "Sảnh A — Access To The Future (Cover Hero 1920px)",
+      "materials": [
+        "Trần nan nhôm sơn trắng (white linear aluminum baffle ceiling) tích hợp đèn LED thanh",
+        "Vách nan gỗ sáng dọc (vertical light-oak wood slats) chuyển tiếp đường cong mượt sang vách tấm ốp xám mờ khổ lớn",
+        "Quầy lễ tân nguyên khối màu trắng vát góc dập nổi logo FPT + logo màu FPT Software",
+        "Sàn đá mài terrazzo tông ấm phối các thanh chữ nhật sáng dạng pixel",
+        "Sofa chờ bọc nỉ xám đậm, bàn trà tròn trắng, chậu cây xanh nội thất"
+      ],
+      "dimensions_and_metrics": "Phiên bản 1920×792px độ phân giải cao nhất của Sảnh A / Sảnh lễ tân 168 m² tầng 1."
+    },
+    {
+      "index": 2,
+      "filename": "02-kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-2-1758504949.jpg",
+      "source_url": "https://static.kienviet.net/storage/uploads/2025/09/kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-2-1758504949.jpg",
+      "source_section": "content.content",
+      "original_name": "",
+      "caption": "kienviet-FPT-F-VILLE3-CAMPUS-Khi-noi-that-ke-chuyen-Tu-lang-lon-len- (2).jpg",
+      "width": 1920,
+      "height": 720,
+      "bytes": 158207,
+      "sha256": "b91a12b3ad67acf23e7688e0bf8e4f1b3ed3c4b56dc422079d4bec4b6952bb20",
+      "category": "exterior",
+      "zones_covered": [
+        "Tổng thể F-Ville 1 (2013)",
+        "F-Ville 2 (2019)",
+        "F-Ville 3 (2024 — Infinity)",
+        "Sảnh L (inset)"
+      ],
+      "architectural_notes": "Bản 1920px phần nền câu chuyện phát triển; xem thêm ảnh #37 cho toàn bộ trang dàn trải kèm ảnh drone và biểu tượng Infinity.",
+      "board_title": "Bối cảnh hình thành FPT F-Ville 3 (1920px)",
+      "materials": [
+        "Khối kiến trúc hữu cơ uốn lượn 4 tầng với mái xanh bậc thang",
+        "Hành lang khép kín bao quanh sân trong trung tâm",
+        "Trần LED đồng tâm Sảnh L (ảnh minh họa tròn 2024)"
+      ],
+      "dimensions_and_metrics": "Chuỗi phát triển 3 thế hệ campus Hòa Lạc: F-Ville 1 (2013, làng Bắc Bộ) → F-Ville 2 (2019, quá khứ-hiện tại-tương lai) → F-Ville 3 (2024, Infinity — Vô cực)."
+    },
+    {
+      "index": 3,
+      "filename": "03-kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-3-1758505912.jpg",
+      "source_url": "https://static.kienviet.net/storage/uploads/2025/09/kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-3-1758505912.jpg",
+      "source_section": "content.content",
+      "original_name": "",
+      "caption": "kienviet-FPT-F-VILLE3-CAMPUS-Khi-noi-that-ke-chuyen-Tu-lang-lon-len- (3).jpg",
+      "width": 1920,
+      "height": 640,
+      "bytes": 260857,
+      "sha256": "bb17c42c2229251dc841cc7f217207dd18f1ad0720f41ac987d43f938bb78225",
+      "category": "floorplan",
+      "zones_covered": [
+        "Tầng 1 — Nhóm G: Sảnh chính (188 m²), Sảnh chờ/VIP (162 m²), Phòng họp VIP 1D/Khánh tiết (53 m²), Phòng hội thảo (273 m², 184 NV), Khu Yoga (106 m²), Khu giải trí (85 m²), Khu Gym (112.5 m²)",
+        "Tầng 1 — Nhóm L: Sảnh phụ L (220 m²), Sảnh GH lễ tân (51 m²), Phòng giặt (32 m²), Khu trông trẻ (149 m²), Sảnh Châu Á (34 m²), Sảnh Châu Âu (34 m²), Phòng y tế (40 m²), Phòng cắt tóc (28 m²), Mom room (25 m²), Sảnh Châu Mỹ (52 m²), Phòng GH (34 m² ×2), Siêu thị (74 m²), Phòng GH VIP (25.6 m²), Sảnh Châu Phi",
+        "Tầng 1 — Nhóm O: Hội trường (400 m²), Sảnh phụ O (172 m²)",
+        "Tầng 1 — Nhóm B: Sảnh phụ B (172 m²), Khu Lounge/VIP Lounge (655 m²), Co-working (1,615 m²), Phòng CXO (75 m²)",
+        "Tầng 1 — Nhóm A: Sảnh phụ A (51 m²), Floating (47 m², 18 NV), Khu làm việc (270 m², 93 NV), Văn phòng SSC (328 m²), Sảnh lễ tân (168 m²)",
+        "Tầng 1 — Nhóm L (Liberate All Limits): Sân trong L, Thông tầng điển hình, Lối vào chính, Khu vực thể thao, Công viên ven sông",
+        "Tầng 2 — Nhóm G: Sảnh Sky (220 m²), Sảnh VIP (98 m²), Khối họp VIP, Sky Bar tầng 2",
+        "Tầng 2 — Nhóm O: Thông tầng Hội trường",
+        "Tầng 2 — Nhóm B: 20 phân khu làm việc Open / Floating / ODC / Relax (tổng 1,800+ m² văn phòng với ODC 120 m²–36 NV, ODC 121 m²–51 NV, Khu làm việc 363 m²–150 NV, GST Open 177 m²–80 NV, FHN FLT VDS 190 m²–72 NV, FSUL 184 m²–92 NV, Relax 34 m², Sinh hoạt chung 85 m²...)"
+      ],
+      "architectural_notes": "Bản vẽ mặt bằng 1F & 2F độ phân giải 1920px sắc nét nhất để đọc toàn bộ diện tích từng phòng, số nhân viên (NV), vị trí lối vào chính (mũi tên đỏ) và 5 lõi thang.",
+      "board_title": "Mặt bằng bố trí nội thất Tầng 1 (1F) & Tầng 2 (2F) — 1920px",
+      "materials": [
+        "Mã màu phân khu G-L-O-B-A-L rõ ràng trên mặt bằng 1F và 2F",
+        "5 lõi giao thông đứng & kỹ thuật hình trụ/oval bố trí quanh sân trong",
+        "Thước tỷ lệ chuẩn 0–10–20–30–40–50m kèm hướng Bắc"
+      ],
+      "dimensions_and_metrics": "Tầng 1: ~7,500 m² nội thất; Tầng 2: ~6,700 m² nội thất; thước tỷ lệ 50m cho phép trích xuất kích thước mặt bằng chính xác 1:1."
+    },
+    {
+      "index": 4,
+      "filename": "04-kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-4-1758505954.jpg",
+      "source_url": "https://static.kienviet.net/storage/uploads/2025/09/kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-4-1758505954.jpg",
+      "source_section": "content.content",
+      "original_name": "",
+      "caption": "kienviet-FPT-F-VILLE3-CAMPUS-Khi-noi-that-ke-chuyen-Tu-lang-lon-len- (4).jpg",
+      "width": 1920,
+      "height": 633,
+      "bytes": 217438,
+      "sha256": "92e6e38940dc7dbc4a87c56e75e48cd218d6614618ec2cc7f749358df0023422",
+      "category": "floorplan",
+      "zones_covered": [
+        "Tầng 3 — Nhóm G: Sảnh Sky (188 m²), Phòng họp, Phòng Interview",
+        "Tầng 3 — Nhóm B: FSG TSS NTTD (73 m², 39 NV), FSG TSS QUICK (68 m², 40 NV), GAM VN TCA (274 m², 92 NV), OPEN (273 m², 56 NV), ODC (86 m², 40 NV), FSG GDB OPEN (70 m², 36 NV), RELAX (32 m²)",
+        "Tầng 3 — Nhóm L: Vườn trên mái phía Đông Bắc (273 m² và 308 m²)",
+        "Tầng 4 — Nhóm G: Canteen (1,836 m²)",
+        "Tầng 4 — Nhóm L: Vườn trên mái giật cấp (271 m² và 483 m² + dải mái xanh rộng phía Bắc & Đông)"
+      ],
+      "architectural_notes": "Thể hiện rõ quy luật giật cấp mái xanh đặc trưng của F-Ville 3: cánh Đông Bắc hạ xuống 2 tầng (mái xanh từ 3F), cánh Tây Bắc và Đông Nam hạ xuống 3 tầng (mái xanh từ 4F), chỉ cánh Tây Nam lên 4 tầng (Canteen).",
+      "board_title": "Mặt bằng bố trí nội thất Tầng 3 (3F) & Tầng 4 (4F) — 1920px",
+      "materials": [
+        "Mái xanh giật cấp (terraced green roof) phủ cỏ, lối dạo bộ và sân tập ngoài trời ở nhánh Đông Bắc (3F) và Đông/Bắc (4F)",
+        "Bố trí bàn ăn Canteen dài & cụm tròn dọc hành lang cong ngắm sân trong tại 4F"
+      ],
+      "dimensions_and_metrics": "Tầng 3: ~5,300 m² nội thất + 581 m² vườn mái; Tầng 4: Canteen 1,836 m² (1,750 m² phạm vi nội thất) + 754 m² vườn mái đánh số (cộng mái xanh toàn cánh Bắc-Đông)."
+    },
+    {
+      "index": 5,
+      "filename": "05-kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-5-1758506023.jpg",
+      "source_url": "https://static.kienviet.net/storage/uploads/2025/09/kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-5-1758506023.jpg",
+      "source_section": "content.content",
+      "original_name": "",
+      "caption": "kienviet-FPT-F-VILLE3-CAMPUS-Khi-noi-that-ke-chuyen-Tu-lang-lon-len- (5).jpg",
+      "width": 1920,
+      "height": 853,
+      "bytes": 237230,
+      "sha256": "698f0b0b21477fb04fbd895d426e60f0bb70640ed6dd127257fc3c3ae2999c27",
+      "category": "interior",
+      "zones_covered": [
+        "Co-working (1,615 m²)",
+        "Khu Floating",
+        "Phòng CXO (75 m²)",
+        "VIP Lounge (655 m²)",
+        "Bar VIP Lounge",
+        "Khu ăn VIP",
+        "Quầy Buffet"
+      ],
+      "architectural_notes": "Bản 1920px chi tiết nội thất thực tế & phối cảnh; xem ảnh #43 để lấy thêm mặt bằng bố trí nội thất và mặt bằng trần Chương B tầng 1.",
+      "board_title": "Co-working & VIP Lounge (Nhóm không gian B — 1920px)",
+      "materials": [
+        "Co-working: trần vòng tròn LED treo lớn, trụ cột bọc gạch/terrazzo họa tiết, thảm tấm xám đậm–nhạt phân luồng, bồn cây xanh tích hợp tủ thấp, ghế bệt pouf màu cam–xanh–xám và xích đu tròn",
+        "VIP Lounge: trần giật cấp hình oval khoét lòng bọc kim loại gương xước (brushed stainless/champagne mirror), quầy bar uốn cong lam gỗ dọc + mặt đá marble trắng vân xám, chân cột ốp thép không gỉ uốn cong, sàn thảm phối đá mài tròn đồng tâm",
+        "Khu ăn VIP & Quầy Buffet: đèn vòng LED đen/trắng thả trần, quầy buffet lam sóng trắng mặt đá sáng, tường gỗ nhạt + rèm cửa kính rộng"
+      ],
+      "dimensions_and_metrics": "Co-working 1,615 m², VIP Lounge 655 m², Phòng CXO 75 m² (tầng 1 Chương B)."
+    },
+    {
+      "index": 6,
+      "filename": "06-kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-6-1758506011.jpg",
+      "source_url": "https://static.kienviet.net/storage/uploads/2025/09/kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-6-1758506011.jpg",
+      "source_section": "content.content",
+      "original_name": "",
+      "caption": "kienviet-FPT-F-VILLE3-CAMPUS-Khi-noi-that-ke-chuyen-Tu-lang-lon-len- (6).jpg",
+      "width": 1920,
+      "height": 757,
+      "bytes": 203556,
+      "sha256": "56c6a6dbe7a653512fa4abb5f088f1e7a4018c5d67352d01ba4cf0bfe05d92cf",
+      "category": "interior",
+      "zones_covered": [
+        "Phòng họp VIP 85 m² (28 vị trí)",
+        "Phòng họp VIP 64 m² (20 vị trí)",
+        "Phòng họp VIP 48 m² (20 vị trí)",
+        "Phòng họp VIP 75 m² (8 vị trí)",
+        "Phòng họp VIP 34 m² (10 vị trí)"
+      ],
+      "architectural_notes": "Bản 1920px sắc nét nhất của 5 phòng họp VIP; xem ảnh #42 để lấy mặt bằng bố trí và mặt bằng trần Khối họp VIP Tầng 2.",
+      "board_title": "Khối họp VIP — Tầng 2 (1920px)",
+      "materials": [
+        "Phòng VIP 85 m²: bàn họp hình chữ U/cung tròn gỗ sồi sáng vát cạnh kết hợp yếm nan xám, ghế da nâu bò chân quỳ inox, tường tiêu âm bọc nỉ xám chia ô trong hốc gỗ bo cong, trần thạch cao uốn lượn khe LED gián tiếp, dãy đồng hồ múi giờ quốc tế phía trên màn hình kép",
+        "Phòng VIP 48 m²: trần lam gỗ/nhôm sọc đen tạo nhịp, vách gỗ ốp phẳng",
+        "Phòng VIP 64 m² & 34 m²: trần đèn tuyến tính/hình học, thảm họa tiết xương cá/đa giác xám, cửa sổ kính lớn nhìn ra mảng xanh"
+      ],
+      "dimensions_and_metrics": "5 loại phòng họp VIP: 85 m² (28 chỗ), 75 m² (8 chỗ), 64 m² (20 chỗ), 48 m² (20 chỗ), 34 m² (10 chỗ). Cách âm đạt 45 dB."
+    },
+    {
+      "index": 7,
+      "filename": "07-kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-8-1758506454.jpg",
+      "source_url": "https://static.kienviet.net/storage/uploads/2025/09/kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-8-1758506454.jpg",
+      "source_section": "gallery",
+      "original_name": "kienviet-FPT-F-VILLE3-CAMPUS-Khi-noi-that-ke-chuyen-Tu-lang-lon-len- (8).jpg",
+      "caption": "",
+      "width": 1200,
+      "height": 423,
+      "bytes": 95701,
+      "sha256": "7583e2070bfdafa14b3138b71fa979040042d35364b101fefb2bd1bf16945b10",
+      "category": "exterior",
+      "zones_covered": [
+        "Biểu tượng Infinity",
+        "Toàn cảnh ngoại thất ban đêm F-Ville 3",
+        "Mục lục 4 chương thiết kế"
+      ],
+      "architectural_notes": "Trình bày tổng quan triết lý dự án và ảnh khánh thành/ngoại thất F-Ville 3 về đêm với ánh sáng nhấn nổi bật các lõi trụ.",
+      "board_title": "Nội dung hồ sơ & Tầm nhìn sứ mệnh FPT (Infinity)",
+      "materials": [
+        "Biểu tượng vô cực (Infinity) đan nan kim loại ánh vàng phát sáng",
+        "Mặt đứng các lõi trụ đục lỗ chiếu sáng vàng ấm ban đêm"
+      ],
+      "dimensions_and_metrics": "Cấu trúc 4 phần hồ sơ TTT Architects: 01 Lời mở, 02 Khi nội thất kể chuyện, 03 Từ làng lớn lên, 04 Lời kết."
+    },
+    {
+      "index": 8,
+      "filename": "08-kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-9-1758506454.jpg",
+      "source_url": "https://static.kienviet.net/storage/uploads/2025/09/kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-9-1758506454.jpg",
+      "source_section": "gallery",
+      "original_name": "kienviet-FPT-F-VILLE3-CAMPUS-Khi-noi-that-ke-chuyen-Tu-lang-lon-len- (9).jpg",
+      "caption": "",
+      "width": 1200,
+      "height": 423,
+      "bytes": 71939,
+      "sha256": "062b4d2bcd6521a4426f1bb7c7c7d39a8c78819795b8e58c376c6df87d467650",
+      "category": "lobby",
+      "zones_covered": [
+        "Sảnh VIP tầng 1–2",
+        "Cầu thang xoắn ốc Sảnh VIP",
+        "Khu ghế chờ cạnh cửa kính"
+      ],
+      "architectural_notes": "Ảnh chuyển tiếp nửa render thực tế — nửa nét kiến trúc wireframe của cầu thang xoắn Sảnh VIP; xem ảnh #36 để lấy bản crop dọc cao hơn.",
+      "board_title": "Chương 1: Lời mở — Phối cảnh Wireframe cầu thang xoắn Sảnh VIP",
+      "materials": [
+        "Cầu thang xoắn ốc (helical stair) lan can thanh đứng kim loại mảnh kết nối tầng 1 lên tầng 2",
+        "Trần thạch cao phẳng chạy khe LED tuyến tính uốn lượn",
+        "Ghế băng chờ chạy dài sát cửa sổ kính nhìn ra sân cây xanh"
+      ],
+      "dimensions_and_metrics": "Cầu thang xoắn ốc điểm nhấn nối thông tầng tại khu vực Sảnh VIP (1F–2F)."
+    },
+    {
+      "index": 9,
+      "filename": "09-kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-10-1758506454.jpg",
+      "source_url": "https://static.kienviet.net/storage/uploads/2025/09/kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-10-1758506454.jpg",
+      "source_section": "gallery",
+      "original_name": "kienviet-FPT-F-VILLE3-CAMPUS-Khi-noi-that-ke-chuyen-Tu-lang-lon-len- (10).jpg",
+      "caption": "",
+      "width": 1200,
+      "height": 423,
+      "bytes": 107307,
+      "sha256": "27a74ccb7e25b7999252f20bd0d3fa6f7eaa0ded9b42ca4edb41670e5cf70009",
+      "category": "exterior",
+      "zones_covered": [
+        "Mặt đứng sân trong & 5 lõi trụ đục lỗ F-Ville 3",
+        "Bản đồ mạng lưới toàn cầu FPT (30 quốc gia, 86 văn phòng)"
+      ],
+      "architectural_notes": "Cung cấp góc chụp thực tế cực rõ bề mặt vỏ đục lỗ của các lõi trụ đứng (stair/elevator cores) và cảnh quan bồn cỏ tròn giữa sân trong.",
+      "board_title": "Về FPT Software & FPT Global Network 2024",
+      "materials": [
+        "Các lõi trụ đứng bọc vỏ nhôm/bê tông đục lỗ tròn trắng (white perforated cylindrical cores) nổi bật giữa sân trong xanh",
+        "Hành lang kính & lam che nắng ngang trắng bo cong quanh sân trong"
+      ],
+      "dimensions_and_metrics": "FPT hiện diện tại 30 quốc gia & lãnh thổ, 86 văn phòng (APAC, EMEA, America)."
+    },
+    {
+      "index": 10,
+      "filename": "10-kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-11-1758506455.jpg",
+      "source_url": "https://static.kienviet.net/storage/uploads/2025/09/kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-11-1758506455.jpg",
+      "source_section": "gallery",
+      "original_name": "kienviet-FPT-F-VILLE3-CAMPUS-Khi-noi-that-ke-chuyen-Tu-lang-lon-len- (11).jpg",
+      "caption": "",
+      "width": 1200,
+      "height": 423,
+      "bytes": 125060,
+      "sha256": "1872d65ae2cc93a57f15df70e018f0a7327c9deee5ae5ea43df11ecbc0dd9fe6",
+      "category": "section",
+      "zones_covered": [
+        "Toàn khu đất 4.4 ha (Làng phần mềm số 8, Khu CNC Hòa Lạc)",
+        "Phối cảnh tổng thể 4 tầng mái xanh bậc thang ven hồ/sông",
+        "Phân tầng diện tích: Tầng hầm, Tầng 1 (7,500 m²), Tầng 2 (6,700 m²), Tầng 3 (5,300 m²), Tầng 4 (1,750 m²), Tầng mái",
+        "Mặt cắt tổng thể qua sân trong & Hội trường bậc thang",
+        "Mặt bằng tổng thể toàn khu 4.4 ha (kèm thước tỷ lệ & hướng Bắc)"
+      ],
+      "architectural_notes": "Board quan trọng nhất về tỷ lệ hình khối và cao độ tầng (3.90m/tầng!), đồng thời thể hiện rõ mặt cắt bậc thang của Hội trường 2 tầng nằm ở cánh Đông.",
+      "board_title": "Quy mô & Kiến trúc FPT F-Ville 3 — Mặt cắt tổng thể & Mặt bằng tổng thể",
+      "materials": [
+        "Kết cấu bê tông cốt thép 4 tầng + 1 tầng hầm, ban công trắng đua rộng bọc mái xanh",
+        "Sân trong trồng cây lớn + lõi trụ cao vượt mái (tum thang)"
+      ],
+      "dimensions_and_metrics": "Khu đất: 4.4 ha; Tổng GFA: 46,240 m² (Nội thất: 21,250 m² + Cảnh quan: 24,990 m²); Quy mô: 7,000 kỹ sư CNTT; Thiết kế 2021, hoàn thành 2024. Cao độ mặt cắt: Tầng hầm -3.900m, Tầng 1 ±0.000m, Tầng 2 +3.900m, Tầng 3 +7.800m, Tầng 4 +11.700m, Tum thang +15.600m, Tầng mái +18.900m (chiều cao tầng chuẩn 3.90m)."
+    },
+    {
+      "index": 11,
+      "filename": "11-kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-12-1758506455.jpg",
+      "source_url": "https://static.kienviet.net/storage/uploads/2025/09/kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-12-1758506455.jpg",
+      "source_section": "gallery",
+      "original_name": "kienviet-FPT-F-VILLE3-CAMPUS-Khi-noi-that-ke-chuyen-Tu-lang-lon-len- (12).jpg",
+      "caption": "",
+      "width": 1200,
+      "height": 423,
+      "bytes": 83016,
+      "sha256": "70ebc152a7f6275e9deb0f3db4bde2e6585cff6e79f9878c877847410e2d98f7",
+      "category": "lobby",
+      "zones_covered": [
+        "Sảnh chính G (Gather The Teams)"
+      ],
+      "architectural_notes": "Thể hiện rõ tương quan hình học tam giác xuyên suốt từ trần, vách chữ G đến ron sàn; xem #38 cho bản crop cao hơn.",
+      "board_title": "Chương 2: Khi nội thất kể chuyện — Wireframe Sảnh G (Gather The Teams)",
+      "materials": [
+        "Trần nan nhôm song song xen kẽ các mảng trần tam giác phát sáng",
+        "Vách nghiêng hình tam giác khắc chữ G Lobby — GATHER THE TEAMS",
+        "Sàn đá chia ron đường xiên đồng điệu với hình học tam giác trần"
+      ],
+      "dimensions_and_metrics": "Sảnh G tầng 1 diện tích 188 m², chiều cao thông thủy lớn kết nối trực tiếp cửa kính ra sân trong."
+    },
+    {
+      "index": 12,
+      "filename": "12-kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-13-1758506455.jpg",
+      "source_url": "https://static.kienviet.net/storage/uploads/2025/09/kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-13-1758506455.jpg",
+      "source_section": "gallery",
+      "original_name": "kienviet-FPT-F-VILLE3-CAMPUS-Khi-noi-that-ke-chuyen-Tu-lang-lon-len- (13).jpg",
+      "caption": "",
+      "width": 1200,
+      "height": 423,
+      "bytes": 78260,
+      "sha256": "926385525aa921aa4449d0442d28aa3a68abbe6a33a182301c02d2a0dc3c4f80",
+      "category": "interior",
+      "zones_covered": [
+        "G — Gather Teams (Tập hợp: Đa dạng, Thống nhất, Kết nối, Đổi mới)",
+        "L — Lead The Ways (Dẫn lối: Lãnh đạo, Định hướng, Thành quả)",
+        "O — Overcome Yourself (Vượt qua bản thân: Phản chiếu, Lột xác, Tiến hóa)",
+        "B — Broaden The Horizons (Mở rộng: Lan tỏa, Sáng tạo, Chia sẻ)",
+        "A — Access To The Future (Truy cập tương lai: Tương phản, Chuyển đổi)",
+        "L — Liberate All Limits (Giải phóng mọi giới hạn: Liên kết, Phá vỡ, Tái sinh)"
+      ],
+      "architectural_notes": "Kim chỉ nam ngôn ngữ tạo hình cho toàn bộ 6 phân khu nội thất và cảnh quan sân trong.",
+      "board_title": "Book Infinity — Từ Câu chuyện đến Đường nét (Hệ ngôn ngữ G-L-O-B-A-L)",
+      "materials": [
+        "Hệ đồ họa hình học quy đổi từ câu chuyện sang chi tiết nội thất (tam giác cho G, vòng tròn đồng tâm cho L, kén/bướm hữu cơ cho O, khung cửa mở cho B, tương phản gỗ–xám cho A, vòng lan tỏa vô cực cho Sân trong L)"
+      ],
+      "dimensions_and_metrics": "6 chương không gian tương ứng 6 chữ cái G-L-O-B-A-L tạo nên cấu trúc \"Book Infinity — Code The Life\"."
+    },
+    {
+      "index": 13,
+      "filename": "13-kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-14-1758506455.jpg",
+      "source_url": "https://static.kienviet.net/storage/uploads/2025/09/kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-14-1758506455.jpg",
+      "source_section": "gallery",
+      "original_name": "kienviet-FPT-F-VILLE3-CAMPUS-Khi-noi-that-ke-chuyen-Tu-lang-lon-len- (14).jpg",
+      "caption": "",
+      "width": 1200,
+      "height": 423,
+      "bytes": 66129,
+      "sha256": "1ec1e5e2dd9ce1c23f6ee3ee20dd19bf7ad10cf0fe55d5a24a6edefcfffc18d3",
+      "category": "lobby",
+      "zones_covered": [
+        "Sảnh O (Overcome Yourself — 172 m²)"
+      ],
+      "architectural_notes": "Bản vẽ chuyển tiếp render/wireframe Sảnh O; xem #41 cho bản crop dọc cao hơn.",
+      "board_title": "Chương 3: Từ làng lớn lên — Wireframe Sảnh O (Overcome Yourself)",
+      "materials": [
+        "Tác phẩm điêu khắc Cái kén bướm bằng các vòng lam kim loại uốn lượn đặt sàn",
+        "Đàn bướm kim loại treo thả trần bay xoáy lên hốc trần LED hữu cơ",
+        "Cửa kính rộng hướng ra cảnh quan cây xanh & hồ nước"
+      ],
+      "dimensions_and_metrics": "Sảnh O tầng 1 diện tích 172 m², nằm trực diện lối vào Hội trường 400 m²."
+    },
+    {
+      "index": 14,
+      "filename": "14-kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-15-1758506455.jpg",
+      "source_url": "https://static.kienviet.net/storage/uploads/2025/09/kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-15-1758506455.jpg",
+      "source_section": "gallery",
+      "original_name": "kienviet-FPT-F-VILLE3-CAMPUS-Khi-noi-that-ke-chuyen-Tu-lang-lon-len- (15).jpg",
+      "caption": "",
+      "width": 1200,
+      "height": 423,
+      "bytes": 117121,
+      "sha256": "d9c226fde552dbf458e930ce6b2819a0ed3d04cb8af988e017bfa83e2a41999b",
+      "category": "floorplan",
+      "zones_covered": [
+        "Lối tiếp cận chính (phía Tây Nam, vào Sảnh G)",
+        "Tuyến hành trình tham quan khép kín: Sảnh G → Sảnh L (Nam) → Sảnh O (Đông) → Sảnh B (Bắc) → Sảnh A (Tây Bắc) → Sân trong L (Trung tâm)"
+      ],
+      "architectural_notes": "Cực kỳ hữu ích cho thiết kế tuyến tham quan (guided tour / waypoint navigation) và spawn point trong mô hình 3D.",
+      "board_title": "Sơ đồ hành trình \"Từ làng lớn lên\" trên Mặt bằng Tầng 1",
+      "materials": [
+        "Bản vẽ CAD mặt bằng tầng 1 nét trắng trên nền đen kèm tuyến mũi tên cam liên hoàn"
+      ],
+      "dimensions_and_metrics": "6 điểm dừng biểu tượng (G, L, O, B, A và Sân trong L) định vị chính xác trên vòng tròn công trình tầng 1."
+    },
+    {
+      "index": 15,
+      "filename": "15-kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-16-1758506455.jpg",
+      "source_url": "https://static.kienviet.net/storage/uploads/2025/09/kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-16-1758506455.jpg",
+      "source_section": "gallery",
+      "original_name": "kienviet-FPT-F-VILLE3-CAMPUS-Khi-noi-that-ke-chuyen-Tu-lang-lon-len- (16).jpg",
+      "caption": "",
+      "width": 1200,
+      "height": 423,
+      "bytes": 109503,
+      "sha256": "32da8289cbb5e38aece49334d7cf000cee28fb5d92037c76df81723b5f8b00cf",
+      "category": "lobby",
+      "zones_covered": [
+        "Sảnh G (188 m²)",
+        "Khu vực ghế chờ chính Sảnh G",
+        "Định vị không gian Chương G trên 4 tầng (1F–4F)"
+      ],
+      "architectural_notes": "Cung cấp đầy đủ Mặt bằng bố trí nội thất và Mặt bằng trần tổng (đánh dấu xanh 13 ô tam giác) để dựng hình 3D chính xác.",
+      "board_title": "Sảnh G (Gather The Teams) — Phối cảnh, Mặt bằng nội thất & Mặt bằng trần",
+      "materials": [
+        "13 ô trần tam giác phát sáng tượng trưng cho 13 nhà sáng lập FPT (ngày thành lập 13/9)",
+        "Trần nan nhôm sơn trắng kết hợp khe sáng LED gấp khúc",
+        "Tường ốp đá/hiệu ứng bê tông xám sáng có hốc tam giác trắng nổi logo G Lobby",
+        "Ghế chờ bê tông mài/solid surface tạo khối đa giác tích hợp bồn cây xanh sơn xám đậm",
+        "Sàn đá terrazzo mài bóng hạt nhỏ tông xám ấm"
+      ],
+      "dimensions_and_metrics": "Sảnh chính G 188 m²; vị trí Chương G trải dọc trục Tây Nam từ tầng 1 lên tầng 2 (Sảnh Sky/VIP), tầng 3 (Sảnh Sky 188 m²) và tầng 4 (Canteen)."
+    },
+    {
+      "index": 16,
+      "filename": "16-kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-17-1758506456.jpg",
+      "source_url": "https://static.kienviet.net/storage/uploads/2025/09/kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-17-1758506456.jpg",
+      "source_section": "gallery",
+      "original_name": "kienviet-FPT-F-VILLE3-CAMPUS-Khi-noi-that-ke-chuyen-Tu-lang-lon-len- (17).jpg",
+      "caption": "",
+      "width": 1200,
+      "height": 423,
+      "bytes": 123020,
+      "sha256": "55fd3910220d0c2d25ae7d4f55b7ab84570ee67cd59406e61ffeee81543d5af3",
+      "category": "lobby",
+      "zones_covered": [
+        "Sảnh G (188 m²)",
+        "Sảnh họp VIP (162 m²)",
+        "Phòng khánh tiết (53 m²)",
+        "Phòng hội thảo (273 m², 184 NV)",
+        "Điểm check-in Tượng Coder"
+      ],
+      "architectural_notes": "Ghi nhận ảnh chụp thực tế sau khi hoàn công khớp gần như 100% với phối cảnh thiết kế, kể cả tượng Coder và màn hình đứng kỹ thuật số.",
+      "board_title": "Sảnh G — Ảnh thực tế, Mặt bằng Chương G Tầng 1 & Chi tiết ghế chờ",
+      "materials": [
+        "Trần nan gỗ/nhôm sáng xếp góc kết hợp ô trần tam giác LED khuếch tán",
+        "Vách kính lớn ngăn nhìn xuyên sang vách nan gỗ FPT Software",
+        "Bản vẽ kỹ thuật mặt đứng/mặt bằng băng ghế chờ đa giác (gỗ sơn/solid surface trắng kem + bồn cây)",
+        "Tượng \"Coder\" biểu tượng người FSoft đặt trên bục trắng check-in"
+      ],
+      "dimensions_and_metrics": "Chương G tầng 1: Sảnh G 188 m², Sảnh họp VIP 162 m², Phòng khánh tiết 53 m², Phòng hội thảo 273 m² (184 NV)."
+    },
+    {
+      "index": 17,
+      "filename": "17-kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-18-1758506456.jpg",
+      "source_url": "https://static.kienviet.net/storage/uploads/2025/09/kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-18-1758506456.jpg",
+      "source_section": "gallery",
+      "original_name": "kienviet-FPT-F-VILLE3-CAMPUS-Khi-noi-that-ke-chuyen-Tu-lang-lon-len- (18).jpg",
+      "caption": "",
+      "width": 1200,
+      "height": 423,
+      "bytes": 98250,
+      "sha256": "f74a358e9a17f70db1c4304b23b127de1b1f63f3d8a228cc4e8541dc80bda7fd",
+      "category": "lobby",
+      "zones_covered": [
+        "Sảnh VIP (1F–2F, 98 m² tại 2F)",
+        "Cầu thang xoắn ốc trung tâm",
+        "Khu ghế chờ Sảnh VIP",
+        "Phòng hội thảo / đào tạo (273 m²)",
+        "Phòng khánh tiết (53 m²)"
+      ],
+      "architectural_notes": "Sảnh VIP có cầu thang xoắn trắng là một trong những không gian kiến trúc điểm nhấn ấn tượng nhất của toàn bộ F-Ville 3.",
+      "board_title": "Sảnh VIP (Đổi mới / Innovation) — Cầu thang xoắn, Phòng hội thảo & Phòng khánh tiết",
+      "materials": [
+        "Cầu thang xoắn ốc uốn lượn sơn trắng bóng + tay vịn inox vàng champagne/gương, bậc đá marble xám vân mây, đặt trên nền đá tròn đồng tâm dưới giếng trời",
+        "Vách tường uốn cong ốp composite/thạch cao sơn trắng bóng kèm khe LED hắt dọc",
+        "Phòng hội thảo: thảm xanh dương kẻ sọc, vách gỗ sồi ốp phẳng + màn LED lớn, trần đèn thanh dài rải đều",
+        "Phòng khánh tiết: tường ốp gỗ họa tiết sóng ánh vàng đồng, trần thạch cao khoét hốc hữu cơ phát sáng, bộ sofa khung gỗ đệm xanh navy"
+      ],
+      "dimensions_and_metrics": "Bao gồm bản vẽ mặt bằng & mặt cắt chi tiết dải ghế chờ bo cong tích hợp bồn cây chạy dọc mặt kính Sảnh VIP."
+    },
+    {
+      "index": 18,
+      "filename": "18-kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-19-1758506456.jpg",
+      "source_url": "https://static.kienviet.net/storage/uploads/2025/09/kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-19-1758506456.jpg",
+      "source_section": "gallery",
+      "original_name": "kienviet-FPT-F-VILLE3-CAMPUS-Khi-noi-that-ke-chuyen-Tu-lang-lon-len- (19).jpg",
+      "caption": "",
+      "width": 1200,
+      "height": 423,
+      "bytes": 93631,
+      "sha256": "76c50ffbae172741429a8fbbaec697ca5ffe20726c6a2e5badb108db4e85abb0",
+      "category": "lobby",
+      "zones_covered": [
+        "Sảnh L tầng 1 (220 m²)",
+        "Định vị Chương L tầng 1 (cánh Nam–Đông Nam)"
+      ],
+      "architectural_notes": "Ẩn dụ \"Ném đá dò đường\" — những bước tiên phong ra thị trường toàn cầu của FPT Software.",
+      "board_title": "Sảnh L (Lead The Ways — \"Ném đá dò đường\") — Phối cảnh, Mặt bằng & Trần",
+      "materials": [
+        "Trần thạch cao phẳng tích hợp các vòng tròn LED đồng tâm lớn nhỏ giao nhau (hiệu ứng gợn sóng nước)",
+        "5 khối đá cuội inox mạ gương (mirror-chrome pebble sculptures) treo dây cáp mảnh lơ lửng theo quỹ đạo ném đá dò đường chạm mặt sàn",
+        "Sàn terrazzo mài bóng khảm vòng tròn đồng tâm kim loại/đá sáng thẳng trục đèn trần",
+        "Vách kính in họa tiết sóng trắng và tường ốp lam/đồ họa tông xanh xám"
+      ],
+      "dimensions_and_metrics": "Sảnh L tầng 1 diện tích 220 m²; kèm bản vẽ Mặt bằng bố trí nội thất & Mặt bằng trần tổng Sảnh L."
+    },
+    {
+      "index": 19,
+      "filename": "19-kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-20-1758506456.jpg",
+      "source_url": "https://static.kienviet.net/storage/uploads/2025/09/kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-20-1758506456.jpg",
+      "source_section": "gallery",
+      "original_name": "kienviet-FPT-F-VILLE3-CAMPUS-Khi-noi-that-ke-chuyen-Tu-lang-lon-len- (20).jpg",
+      "caption": "",
+      "width": 1200,
+      "height": 423,
+      "bytes": 113530,
+      "sha256": "25eb1082da3a33137bdb0d606efa260b1e87b697be72b74222f2c1ef75d1c44d",
+      "category": "lobby",
+      "zones_covered": [
+        "Sảnh L (220 m²)",
+        "Khu lễ tân Guesthouse 1 & 2 (53 m²)",
+        "Sảnh nghỉ Châu Á (34 m²)",
+        "Sảnh nghỉ Châu Âu (34 m²)",
+        "Sảnh nghỉ Châu Mỹ (52 m²)",
+        "Sảnh nghỉ Châu Phi",
+        "Phòng ngủ Guesthouse (25–34 m²)",
+        "Khu trẻ em (149 m²), Phòng giặt (32 m²), Phòng cắt tóc (28 m²), Mom room (25 m²), Siêu thị (74 m²)"
+      ],
+      "architectural_notes": "Cực kỳ giàu bản sắc văn hóa: 4 sảnh nghỉ Guesthouse mang 4 phong cách nội thất đặc trưng của 4 châu lục nơi FPT Software hiện diện.",
+      "board_title": "Sảnh L & Sảnh Guesthouse (4 Châu lục) — Thực tế & Mặt bằng Chương L Tầng 1",
+      "materials": [
+        "Sảnh lễ tân GH 1: tường nan gỗ dọc + tranh phong cảnh dọc; Sảnh lễ tân GH 2: trần vòng tròn LED + vòng đèn đen treo",
+        "Sảnh Châu Á: sàn gỗ nâng bậc kiểu chiếu tatami Nhật Bản, bàn trà thấp gỗ sáng, vách cửa trượt shoji ô lưới",
+        "Sảnh Châu Âu: phong cách bistro cổ điển với tường phào chỉ trắng, khung cửa sổ sơn xanh cổ vịt, bàn ghế mây café",
+        "Sảnh Châu Mỹ: trần ô gỗ dầm công nghiệp, ghế bar cao, tường tranh graffiti/mural rực rỡ sắc màu",
+        "Sảnh Châu Phi: tường tranh vẽ rừng nhiệt đới/thảo nguyên tông ấm đất, đôn gỗ tròn kiểu trống, sofa băng dài"
+      ],
+      "dimensions_and_metrics": "Chương L tầng 1: Sảnh L 220 m², Lễ tân 53 m², Khu trẻ em 149 m², Phòng giặt 32 m², Cắt tóc 28 m², Mom room 25 m², Siêu thị 74 m², Phòng ngủ 25–34 m², Sảnh nghỉ 34–52 m²."
+    },
+    {
+      "index": 20,
+      "filename": "20-kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-21-1758506456.jpg",
+      "source_url": "https://static.kienviet.net/storage/uploads/2025/09/kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-21-1758506456.jpg",
+      "source_section": "gallery",
+      "original_name": "kienviet-FPT-F-VILLE3-CAMPUS-Khi-noi-that-ke-chuyen-Tu-lang-lon-len- (21).jpg",
+      "caption": "",
+      "width": 1200,
+      "height": 423,
+      "bytes": 82656,
+      "sha256": "8b77c687b1a51901ab7440d3c98622fd810f8c208abebfa2e6f84d05f0148c8e",
+      "category": "lobby",
+      "zones_covered": [
+        "Sảnh O tầng 1 (172 m²)",
+        "Định vị Chương O (Tầng 1 & Tầng 2 cánh Đông)"
+      ],
+      "architectural_notes": "Kèm mặt bằng bố trí nội thất và mặt bằng trần tổng hình giọt nước/hữu cơ nhiều tầng bậc.",
+      "board_title": "Sảnh O (Overcome Yourself — \"Cái kén bướm\") — Phối cảnh, Mặt bằng & Trần",
+      "materials": [
+        "Tác phẩm điêu khắc Cái kén bướm tạo hình từ các vòng lam inox/thép uốn lớp rỗng đặt trực tiếp trên sàn",
+        "Đàn bướm kim loại treo thả trần bay vút lên cụm hốc trần hữu cơ giật cấp hắt sáng LED",
+        "Tường sơn hiệu ứng sóng mềm xám sáng nổi chữ O Lobby — OVERCOME YOURSELF",
+        "Sàn đá terrazzo xám trung tính mài bóng"
+      ],
+      "dimensions_and_metrics": "Sảnh O diện tích 172 m², đóng vai trò sảnh đệm trực tiếp dẫn vào Hội trường 400 m² (thông 2 tầng 1F–2F)."
+    },
+    {
+      "index": 21,
+      "filename": "21-kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-22-1758506457.jpg",
+      "source_url": "https://static.kienviet.net/storage/uploads/2025/09/kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-22-1758506457.jpg",
+      "source_section": "gallery",
+      "original_name": "kienviet-FPT-F-VILLE3-CAMPUS-Khi-noi-that-ke-chuyen-Tu-lang-lon-len- (22).jpg",
+      "caption": "",
+      "width": 1200,
+      "height": 423,
+      "bytes": 85089,
+      "sha256": "62aea38e1efa5c6f410c83c903f10502d1a4e9e19c7473e5a67e3472e28e1975",
+      "category": "lobby",
+      "zones_covered": [
+        "Sảnh O (172 m²)",
+        "Hội trường (400 m²)",
+        "Hậu trường (45 m²)",
+        "Phòng kỹ thuật (100 m²)"
+      ],
+      "architectural_notes": "Ảnh thực tế thi công chuẩn xác theo phối cảnh, nhìn xuyên qua mặt kính lớn ra công viên ngoài trời.",
+      "board_title": "Sảnh O — Ảnh thực tế, Mặt bằng Chương O & Bản vẽ điêu khắc Cái kén bướm",
+      "materials": [
+        "Cái kén bằng inox đánh bóng xước tạo độ phản chiếu sàn terrazzo",
+        "Đàn bướm cắt CNC kim loại uốn cong cánh treo hệ dây cáp mảnh",
+        "Vách sơn kẻ dải xám cong năng động + cửa kính khung inox dẫn sang không gian kế cận"
+      ],
+      "dimensions_and_metrics": "Chương O tầng 1: Sảnh O 172 m², Hội trường 400 m², Hậu trường 45 m², Phòng kỹ thuật 100 m². Kèm bản vẽ lưới định vị kích thước tác phẩm Cái kén & đàn bướm bay."
+    },
+    {
+      "index": 22,
+      "filename": "22-kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-23-1758506457.jpg",
+      "source_url": "https://static.kienviet.net/storage/uploads/2025/09/kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-23-1758506457.jpg",
+      "source_section": "gallery",
+      "original_name": "kienviet-FPT-F-VILLE3-CAMPUS-Khi-noi-that-ke-chuyen-Tu-lang-lon-len- (23).jpg",
+      "caption": "",
+      "width": 1200,
+      "height": 423,
+      "bytes": 135494,
+      "sha256": "de9adec6d6a264685427f263e1e4b1a7648bcaf04b82901bb8ac613ce2b6e700",
+      "category": "section",
+      "zones_covered": [
+        "Hội trường chính 400 m² (thông 2 tầng 1F–2F)",
+        "Sân khấu màn LED FPT",
+        "Khán đài bậc thang 3 khối ghế"
+      ],
+      "architectural_notes": "Tài liệu kỹ thuật đầy đủ nhất để dựng chính xác độ dốc khán đài, bố cục 3 khối ghế, màn hình sân khấu và hệ trần sóng gỗ của Hội trường 3D.",
+      "board_title": "Hội trường (Auditorium — 400 m²) — Thực tế, Mặt bằng, Trần & Mặt cắt",
+      "materials": [
+        "Ghế hội trường nệm bọc nỉ xanh navy đậm tay gỗ bố trí giật cấp kiểu rạp hát (3 dãy ghế, 2 lối đi bậc thang ốp gỗ lan can thấp)",
+        "Vách tường cong ốp gỗ tiêu âm xẻ rãnh dọc sáng ấm kết hợp rèm tiêu âm xám đậm hai cánh sân khấu",
+        "Trần hội trường uốn sóng mảng gỗ xen kẽ mảng thạch cao trắng hắt LED + dàn đèn sân khấu treo trần",
+        "Sàn bậc thang lát gỗ/vinyl vân gỗ xám sáng; cách âm tiêu chuẩn 60 dB"
+      ],
+      "dimensions_and_metrics": "Diện tích Hội trường 400 m², hậu trường 45 m², phòng kỹ thuật 100 m²; kèm 2 mặt cắt kiến trúc (dọc khán đài bậc thang & ngang sân khấu), mặt bằng ghế và mặt bằng trần."
+    },
+    {
+      "index": 23,
+      "filename": "23-kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-24-1758506457.jpg",
+      "source_url": "https://static.kienviet.net/storage/uploads/2025/09/kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-24-1758506457.jpg",
+      "source_section": "gallery",
+      "original_name": "kienviet-FPT-F-VILLE3-CAMPUS-Khi-noi-that-ke-chuyen-Tu-lang-lon-len- (24).jpg",
+      "caption": "",
+      "width": 1200,
+      "height": 423,
+      "bytes": 91560,
+      "sha256": "ea8f91c948afdfb2be61aea671e3421027d0ed8c9f8ec70a7753747fa60577d8",
+      "category": "lobby",
+      "zones_covered": [
+        "Sảnh B tầng 1 (172 m²)",
+        "Định vị Chương B trên 3 tầng (1F–2F–3F)"
+      ],
+      "architectural_notes": "Kèm Mặt bằng bố trí nội thất và Mặt bằng trần tổng Sảnh B.",
+      "board_title": "Sảnh B (Broaden The Horizons — \"Đi một ngày đàng, học một sàng khôn\") — Phối cảnh & Mặt bằng",
+      "materials": [
+        "Bậc tam cấp trắng dẫn lên cụm khung cửa hình chữ nhật rỗng nối tiếp nhau (portal frames) hướng thẳng ra mảng xanh ngoài trời",
+        "Trần thạch cao giật cấp các hốc bo tròn dạng đám mây hắt LED mềm",
+        "Tường hiệu ứng bê tông mài xám trung tính có bảng thông điệp \"KNOWING YOUR WEAKNESSES\"",
+        "Sàn đá xám tối bề mặt mờ"
+      ],
+      "dimensions_and_metrics": "Sảnh B tầng 1 diện tích 172 m²; Chương B chiếm phần lớn diện tích làm việc Open/Floating ở tầng 1, 2 và 3."
+    },
+    {
+      "index": 24,
+      "filename": "24-kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-25-1758506457.jpg",
+      "source_url": "https://static.kienviet.net/storage/uploads/2025/09/kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-25-1758506457.jpg",
+      "source_section": "gallery",
+      "original_name": "kienviet-FPT-F-VILLE3-CAMPUS-Khi-noi-that-ke-chuyen-Tu-lang-lon-len- (25).jpg",
+      "caption": "",
+      "width": 1200,
+      "height": 423,
+      "bytes": 104716,
+      "sha256": "ace47e7cf1d5b92cfd8366769d6e7b85df23df4b12d357fa377bb7c1a994e4f5",
+      "category": "section",
+      "zones_covered": [
+        "Sảnh B trong nhà (172 m²)",
+        "Cầu thang bậc rộng kết nối ngoài trời — Sảnh B"
+      ],
+      "architectural_notes": "Chi tiết khung cửa xếp lớp theo chiều sâu cầu thang là biểu tượng thị giác đặc trưng của Sảnh B.",
+      "board_title": "Sảnh B — Ảnh thực tế, Cầu thang khung cửa & Mặt cắt kiến trúc",
+      "materials": [
+        "Bục tam cấp ốp đá marble kem vân mây + khung cửa thép sơn trắng & mạ đồng/vàng ánh kim đặt nối tiếp dọc theo chiều dốc bậc thang",
+        "Bậc thang đá granite xám hạt tiêu có rãnh chống trượt",
+        "Trần hốc hữu cơ hắt sáng LED trắng ấm"
+      ],
+      "dimensions_and_metrics": "Bao gồm mặt bằng Sảnh B, Mặt đứng/Mặt cắt dọc cầu thang & bục khung cửa, Mặt cắt ngang kèm ghi chú vật liệu hoàn thiện nội thất."
+    },
+    {
+      "index": 25,
+      "filename": "25-kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-26-1758506457.jpg",
+      "source_url": "https://static.kienviet.net/storage/uploads/2025/09/kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-26-1758506457.jpg",
+      "source_section": "gallery",
+      "original_name": "kienviet-FPT-F-VILLE3-CAMPUS-Khi-noi-that-ke-chuyen-Tu-lang-lon-len- (26).jpg",
+      "caption": "",
+      "width": 1200,
+      "height": 423,
+      "bytes": 100351,
+      "sha256": "d4ee51897b0c1fd558839ecee4da24eba2474885bb647b6718a978038f568efc",
+      "category": "interior",
+      "zones_covered": [
+        "Khu làm việc Open / Floating / ODC trên cả 3 tầng 1F, 2F, 3F"
+      ],
+      "architectural_notes": "Bản vẽ shop-drawing chuẩn milimet cho phép tái tạo chính xác 100% module workstation trong toàn bộ văn phòng F-Ville 3.",
+      "board_title": "Module Bàn Làm Việc Điển Hình (7,000 kỹ sư) — Bản vẽ kỹ thuật & Thực tế",
+      "materials": [
+        "Mặt bàn gỗ công nghiệp MFC An Cường vân sồi sáng vát cạnh thân thiện cổ tay, tích hợp mã QR định danh từng vị trí",
+        "Khung chân sắt hộp chữ A 30×30×1.4mm và giằng 25×50×1.4mm sơn tĩnh điện đen mờ",
+        "Vách ngăn bàn làm việc bọc nỉ xám nhạt bo góc trên",
+        "Hộc tủ CPU di động có khóa bảo mật & khe lưới tản nhiệt hông/hậu (đặc thù bảo mật ngành phần mềm)",
+        "Sàn thảm tấm xám, ghế xoay lưới đen công thái học, trần thả tấm tiêu âm tích hợp đèn panel LED"
+      ],
+      "dimensions_and_metrics": "Cụm 4 chỗ: Dài 2,400 mm × Rộng 1,200 mm × Cao 750 mm (1,200×600 mm/nhân sự), tổng chiều cao tới đỉnh vách ngăn 1,100 mm; tủ CPU rộng 340 mm."
+    },
+    {
+      "index": 26,
+      "filename": "26-kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-27-1758506457.jpg",
+      "source_url": "https://static.kienviet.net/storage/uploads/2025/09/kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-27-1758506457.jpg",
+      "source_section": "gallery",
+      "original_name": "kienviet-FPT-F-VILLE3-CAMPUS-Khi-noi-that-ke-chuyen-Tu-lang-lon-len- (27).jpg",
+      "caption": "",
+      "width": 1200,
+      "height": 423,
+      "bytes": 104911,
+      "sha256": "e4088835d92a808f3859e11d2955200f485b5d1ee9723c256ee967c7468380a3",
+      "category": "lobby",
+      "zones_covered": [
+        "Sảnh A tầng 1 (51 m²)",
+        "Sảnh lễ tân (168 m²)",
+        "Định vị Chương A tầng 1 (cánh Tây)"
+      ],
+      "architectural_notes": "Bản vẽ kỹ thuật đối chiếu trực tiếp với ảnh hero 1920px #01.",
+      "board_title": "Sảnh A (Access To The Future) — Phối cảnh, Mặt bằng & Mặt bằng trần",
+      "materials": [
+        "Tương phản vật liệu nan gỗ sáng dọc vs mảng tấm phẳng màu xám trung tính",
+        "Trần nan nhôm trắng đồng nhất xuyên suốt",
+        "Quầy lễ tân khối đa diện màu trắng tinh khiết + sàn terrazzo khảm thanh đá sáng"
+      ],
+      "dimensions_and_metrics": "Sảnh phụ A 51 m², Sảnh lễ tân 168 m²; kèm mặt bằng bố trí nội thất và mặt bằng trần tổng toàn cánh Chương A (bao gồm cả SSC & khu làm việc)."
+    },
+    {
+      "index": 27,
+      "filename": "27-kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-28-1758506458.jpg",
+      "source_url": "https://static.kienviet.net/storage/uploads/2025/09/kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-28-1758506458.jpg",
+      "source_section": "gallery",
+      "original_name": "kienviet-FPT-F-VILLE3-CAMPUS-Khi-noi-that-ke-chuyen-Tu-lang-lon-len- (28).jpg",
+      "caption": "",
+      "width": 1200,
+      "height": 423,
+      "bytes": 112479,
+      "sha256": "9f4f177159b9584112ad2bb4cb5cfc8d4446a637c16ab4941dc9e07891c9109f",
+      "category": "lobby",
+      "zones_covered": [
+        "Sảnh lễ tân kết nối Sảnh A và Sảnh G (168 m²)",
+        "Lối vào bậc thang ngoài trời Sảnh A"
+      ],
+      "architectural_notes": "Làm rõ Sảnh lễ tân là cầu nối trực tiếp giữa Sảnh A và Sảnh G, cũng như kiến trúc sảnh đón ngoài trời chữ A có bậc thang dẫn lên.",
+      "board_title": "Sảnh A & Sảnh Lễ Tân — Ảnh thực tế & Bản vẽ chi tiết quầy lễ tân",
+      "materials": [
+        "Quầy lễ tân solid surface trắng vát góc dập nổi logo FPT Software (kèm bản vẽ mặt bằng, mặt đứng A/C, chi tiết logo)",
+        "Vách nan gỗ dọc tích hợp màn hình TV và 5 đồng hồ múi giờ trên phần vách tấm xám",
+        "Lối tiếp cận Sảnh A bên ngoài: tường ốp tấm trắng kẻ rãnh ngang có chữ \"A — ACCESS TO THE FUTURE\", bậc đá xám và trần đen đèn LED thanh xiên"
+      ],
+      "dimensions_and_metrics": "Bản vẽ kỹ thuật mặt đứng vách lễ tân, mặt bằng & kích thước quầy lễ tân chi tiết, kèm ảnh thực tế sảnh và lối vào Sảnh A."
+    },
+    {
+      "index": 28,
+      "filename": "28-kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-29-1758506458.jpg",
+      "source_url": "https://static.kienviet.net/storage/uploads/2025/09/kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-29-1758506458.jpg",
+      "source_section": "gallery",
+      "original_name": "kienviet-FPT-F-VILLE3-CAMPUS-Khi-noi-that-ke-chuyen-Tu-lang-lon-len- (29).jpg",
+      "caption": "",
+      "width": 1200,
+      "height": 423,
+      "bytes": 124365,
+      "sha256": "e09a717b681ca325c2d55e1543baedaa72cd10a776d3412ff461b469d8cdecf4",
+      "category": "interior",
+      "zones_covered": [
+        "Văn phòng SSC tầng 1 (328 m² — thuộc Nhóm A)",
+        "Quầy tiếp đón & quầy bar hỗ trợ nhân sự/tài chính/IT"
+      ],
+      "architectural_notes": "Phân khu nội thất hoàn toàn mới chưa có trong blockout/spec cũ, có bản vẽ kiến trúc và ảnh thực tế đầy đủ.",
+      "board_title": "Trung tâm Dịch vụ Chia sẻ — Shared Services Center (SSC — 328 m²)",
+      "materials": [
+        "Vách chữ \"SSC — SHARED SERVICES CENTER\" uốn cong bằng hệ nan thép/gỗ sơn xám đan xen khe sáng dọc",
+        "Vách tường mô-đun vuông màu trắng xen lẫn ô nhấn xanh dương–xám (pixel pattern)",
+        "Thảm sàn xám phối mảng thảm xanh dương uốn lượn định hướng luồng di chuyển",
+        "Trần kỹ thuật sơn đen lộ ống kết hợp đảo trần thạch cao trắng uốn lượn & đèn thanh LED",
+        "Quầy giao dịch trắng mặt gỗ sồi + ghế tiếp khách đa sắc (cam, vàng, xanh cốm)"
+      ],
+      "dimensions_and_metrics": "Diện tích 328 m² tại tầng 1 cánh Tây (Chương A); kèm mặt bằng nội thất, mặt bằng trần tổng và 2 mặt đứng vách chi tiết."
+    },
+    {
+      "index": 29,
+      "filename": "29-kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-30-1758506458.jpg",
+      "source_url": "https://static.kienviet.net/storage/uploads/2025/09/kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-30-1758506458.jpg",
+      "source_section": "gallery",
+      "original_name": "kienviet-FPT-F-VILLE3-CAMPUS-Khi-noi-that-ke-chuyen-Tu-lang-lon-len- (30).jpg",
+      "caption": "",
+      "width": 1200,
+      "height": 423,
+      "bytes": 127929,
+      "sha256": "906f7e73b259f690b0fdb48ad79ef86e6c9d923d617d62d251c9d32bdf16a9db",
+      "category": "courtyard",
+      "zones_covered": [
+        "Sân trong L trung tâm (Central Courtyard)",
+        "Đồi cỏ giật cấp & Biểu tượng Infinity trắng",
+        "Sân sự kiện vòng tròn đồng tâm phụ",
+        "5 lõi trụ đục lỗ hướng sân trong"
+      ],
+      "architectural_notes": "Cung cấp chính xác bố cục hai tâm tròn lan tỏa trong Sân trong L (tâm chính lớn phía Bắc–Tây Bắc có đồi cỏ + tượng Infinity, tâm phụ phía Nam–Đông Nam) cùng ảnh chụp thực tế từ trên cao.",
+      "board_title": "Sân trong L (Liberate All Limits) — Mặt bằng cảnh quan & Phối cảnh",
+      "materials": [
+        "Đồi cỏ tròn giật 3 bậc bao quanh bệ trắng trung tâm đặt điêu khắc vòng xoắn Infinity trắng",
+        "Đường dạo lát đá sáng & gạch xám đan họa tiết đồng tâm lan tỏa (mô phỏng các trụ sở FPT toàn cầu)",
+        "Mảng cây bụi nhiệt đới, cây bóng mát tán rộng và băng ghế bê tông uốn cong quanh bồn cỏ",
+        "4 lối tiếp cận chính (mũi tên cam) mở xuyên từ 4 hướng sảnh tòa nhà vào sân trong"
+      ],
+      "dimensions_and_metrics": "Toàn bộ lõi sân trong hữu cơ nằm gọn trong vòng khép kín 4 tầng; bản vẽ mặt bằng cảnh quan kèm thước tỷ lệ & vị trí 5 lõi trụ."
+    },
+    {
+      "index": 30,
+      "filename": "30-kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-31-1758506458.jpg",
+      "source_url": "https://static.kienviet.net/storage/uploads/2025/09/kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-31-1758506458.jpg",
+      "source_section": "gallery",
+      "original_name": "kienviet-FPT-F-VILLE3-CAMPUS-Khi-noi-that-ke-chuyen-Tu-lang-lon-len- (31).jpg",
+      "caption": "",
+      "width": 1200,
+      "height": 423,
+      "bytes": 151936,
+      "sha256": "0d8187d44e5949b53df747c1f462543692f4b00e6edc82b5e70fa604ae16dd2f",
+      "category": "interior",
+      "zones_covered": [
+        "Phòng Yoga (106 m²)",
+        "Phòng Gym (112.5 m²)",
+        "Sân thể thao ngoài trời (sân bóng đá, bóng rổ)",
+        "Canteen – Cafe (1,836 m² tại 4F; tổng cụm ăn uống–cafe ~3,500 m² sức chứa ~1,270 người)",
+        "Nhà trẻ / Khu trông trẻ (149 m²)"
+      ],
+      "architectural_notes": "Xác nhận ngôn ngữ không gian sinh hoạt \"Codecation\" phong phú: vừa có tiện ích chăm sóc sức khỏe, thể thao ngoài trời vừa có nhà trẻ nội khu và canteen tầng 4 view panorama.",
+      "board_title": "Codecation (Phần 1) — Khu thể thao, Canteen–Cafe & Nhà trẻ",
+      "materials": [
+        "Yoga & Gym: sàn gỗ/thảm cao su thể thao, tường kính uốn cong toàn chiều dài nhìn ra công viên xanh, trần trắng đèn vòng/panel",
+        "Canteen 4F: trần mở hiện đại kết hợp đèn vòng LED lớn hoặc trần đen công nghiệp, dãy bàn ăn mặt gỗ chân sắt đen & ghế trắng/xám dọc cửa kính toàn cảnh",
+        "Nhà trẻ: tông gỗ sáng ấm áp kết hợp kệ hình nhà chữ A, ghế đôn nỉ xanh dương–vàng–trắng, tranh tường nét vẽ dễ thương và thảm xanh"
+      ],
+      "dimensions_and_metrics": "Yoga 106 m², Gym 112.5 m², Nhà trẻ 149 m², Canteen–Cafe ~3,500 m² (1,270 nhân viên cùng lúc)."
+    },
+    {
+      "index": 31,
+      "filename": "31-kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-32-1758506760.jpg",
+      "source_url": "https://static.kienviet.net/storage/uploads/2025/09/kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-32-1758506760.jpg",
+      "source_section": "gallery",
+      "original_name": "kienviet-FPT-F-VILLE3-CAMPUS-Khi-noi-that-ke-chuyen-Tu-lang-lon-len- (32).jpg",
+      "caption": "",
+      "width": 1200,
+      "height": 423,
+      "bytes": 120797,
+      "sha256": "fe0b674628ba0d026036eb607f2d1884b994d8f21e73ba44dec6a52e047c3be3",
+      "category": "interior",
+      "zones_covered": [
+        "Phòng y tế (40 m²)",
+        "Siêu thị F-Market (74 m²)",
+        "Khu thư giãn – giải trí (85 m²: bóng bàn, bi-a, Playstation)",
+        "Khu vận động ngoài trời (xà đơn, đường đua Go-kart)"
+      ],
+      "architectural_notes": "Bổ sung hình ảnh thực tế chi tiết cho các phân khu tiện ích tầng 1 (y tế, siêu thị, giải trí trong nhà và thể thao ngoài trời).",
+      "board_title": "Codecation (Phần 2) — Phòng y tế, Siêu thị F-Market & Khu Thư giãn – Giải trí",
+      "materials": [
+        "Phòng y tế: tông trắng sạch sẽ, vách ngăn rèm y tế trắng, giường bệnh tiêu chuẩn, bàn khám gỗ sáng & sàn vinyl vân gỗ",
+        "Siêu thị F-Market: quầy thu ngân nền xanh pastel chữ \"F MARKET\", kệ gỗ & thép khung đen, sàn gạch sáng, cửa kính lớn",
+        "Khu giải trí (Relax Room): trần sơn đen lộ kỹ thuật, đèn chao công nghiệp, bàn bóng bàn, bàn bi-a, tường chữ truyền cảm hứng & sàn gạch hiệu ứng xi măng"
+      ],
+      "dimensions_and_metrics": "Phòng y tế 40 m², Siêu thị F-Market 74 m², Khu giải trí 85 m² (tầng 1 Chương G & L)."
+    },
+    {
+      "index": 32,
+      "filename": "32-kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-33-1758506761.jpg",
+      "source_url": "https://static.kienviet.net/storage/uploads/2025/09/kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-33-1758506761.jpg",
+      "source_section": "gallery",
+      "original_name": "kienviet-FPT-F-VILLE3-CAMPUS-Khi-noi-that-ke-chuyen-Tu-lang-lon-len- (33).jpg",
+      "caption": "",
+      "width": 1200,
+      "height": 423,
+      "bytes": 107827,
+      "sha256": "582ac49741a5046e30baca23f428c2140629b7bc6d6c1fe56c4daedfb8fcc71c",
+      "category": "interior",
+      "zones_covered": [
+        "Đào tạo (phòng training/hội thảo)",
+        "Họp nhóm – Thảo luận (Open & Floating meeting)",
+        "Lưu trú (Phòng ngủ Guesthouse đôi hiện đại)",
+        "Nghiên cứu (Khu ODC đóng bảo mật cao có không gian mở bổ trợ)",
+        "Triển lãm (Khu trưng bày lịch sử & công nghệ 3D mapping)",
+        "Khu làm việc (>50% tổng diện tích F-Ville 3)"
+      ],
+      "architectural_notes": "Bổ sung ảnh thực tế nội thất phòng ngủ Guesthouse và khu Triển lãm công nghệ (mapping room) chưa xuất hiện ở các board trước.",
+      "board_title": "Tiện nghi & Hiện đại — 6 nhóm công năng cốt lõi của F-Ville 3",
+      "materials": [
+        "Phòng ngủ Guesthouse: 2 giường đôi gỗ sồi sáng, tường đầu giường ốp gỗ kẻ sọc, thảm êm, cửa sổ lớn nhìn cây xanh",
+        "Khu triển lãm: hành lang đồ họa lịch sử \"STEPPING INTO THE GLOBAL PLAYING FIELD\" kết hợp phòng trình chiếu LED/mapping tương tác"
+      ],
+      "dimensions_and_metrics": "Hơn 50% diện tích F-Ville 3 dành cho khu nghiên cứu – phát triển phần mềm (R&D / ODC / Open workspace)."
+    },
+    {
+      "index": 33,
+      "filename": "33-kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-34-1758506761.jpg",
+      "source_url": "https://static.kienviet.net/storage/uploads/2025/09/kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-34-1758506761.jpg",
+      "source_section": "gallery",
+      "original_name": "kienviet-FPT-F-VILLE3-CAMPUS-Khi-noi-that-ke-chuyen-Tu-lang-lon-len- (34).jpg",
+      "caption": "",
+      "width": 1200,
+      "height": 423,
+      "bytes": 157625,
+      "sha256": "f2db18dcc3059e65465b0d09e3c48a389d26bd138f4ec4686893977258184ec2",
+      "category": "exterior",
+      "zones_covered": [
+        "Toàn cảnh ngoại thất 3D F-Ville 3 mái xanh bậc thang",
+        "Ban công xanh biophilic các tầng"
+      ],
+      "architectural_notes": "Nhấn mạnh hình khối ngang trải dài \"nếp mình vào thiên nhiên\" của khu Công nghệ cao Hòa Lạc.",
+      "board_title": "Campus Xanh — Together for NetZero & Toàn cảnh công trình giữa rừng cây Hòa Lạc",
+      "materials": [
+        "Mái xanh phủ cỏ toàn bộ các tầng giật cấp kết hợp đường đi bộ trên mái",
+        "Hệ thông gió tự nhiên, tận dụng năng lượng mặt trời và hệ thống tái sử dụng nước mưa",
+        "Ban công trồng cây leo rủ & cây xanh bản địa quanh toàn bộ chu vi tòa nhà"
+      ],
+      "dimensions_and_metrics": "Định hướng NetZero (hợp tác FPT Software – FPT IS – USAID V-LEEP II)."
+    },
+    {
+      "index": 34,
+      "filename": "34-kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-35-1758506761.jpg",
+      "source_url": "https://static.kienviet.net/storage/uploads/2025/09/kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-35-1758506761.jpg",
+      "source_section": "gallery",
+      "original_name": "kienviet-FPT-F-VILLE3-CAMPUS-Khi-noi-that-ke-chuyen-Tu-lang-lon-len- (35).jpg",
+      "caption": "",
+      "width": 1200,
+      "height": 423,
+      "bytes": 142143,
+      "sha256": "a831b8b1cba27bdf9bf95408616e9a4ea97ea67b2a798f0fc9385047642d5893",
+      "category": "section",
+      "zones_covered": [
+        "Sơ đồ hướng nắng & bố trí mặt bằng tối ưu 90% tầm nhìn ra ngoài",
+        "Thông tầng xanh điển hình (multi-story planted interior atriums/voids)",
+        "Chi tiết mặt cắt vách cách âm (Hội trường 60 dB, Phòng lãnh đạo/họp 45 dB)",
+        "Hệ chiếu sáng & điều khiển năng lượng thông minh",
+        "Mô hình không gian linh hoạt Open & Close"
+      ],
+      "architectural_notes": "Board kỹ thuật cực kỳ giá trị cho vật liệu PBR, ánh sáng (lighting spec) và đặc biệt là chi tiết **Thông tầng xanh (Planted Voids)** xuyên các tầng bên trong khối văn phòng!",
+      "board_title": "Campus Xanh — Hồ sơ kỹ thuật Vật liệu xanh, Thông tầng, Cách âm & Chiếu sáng",
+      "materials": [
+        "Vật liệu Low VOC / Low Formaldehyde đạt chứng nhận Green Label Plus & FloorScore",
+        "Thảm, Vinyl, SPC của ShawContract; Tấm thạch cao Saint-Gobain; Ván gỗ An Cường",
+        "Vách cách âm: khung xương Vĩnh Tường V-Wall C75/U76 bước khung 406mm (cao <=4m), 2 lớp thạch cao tiêu chuẩn dày 12.5mm mỗi mặt + bông thủy tinh tỷ trọng 80 kg/m³",
+        "Thông tầng nội bộ: bồn cây lớn trồng ở tầng 1 và dây leo rủ từ lan can kính các tầng 2–3 dưới giếng trời"
+      ],
+      "dimensions_and_metrics": "90% chỗ ngồi có tầm nhìn tự nhiên; độ rọi mặt bàn làm việc > 400 lux, CRI > 85; cách âm Hội trường 60 dB, phòng họp/lãnh đạo 45 dB."
+    },
+    {
+      "index": 35,
+      "filename": "35-kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-36-1758506761.jpg",
+      "source_url": "https://static.kienviet.net/storage/uploads/2025/09/kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-36-1758506761.jpg",
+      "source_section": "gallery",
+      "original_name": "kienviet-FPT-F-VILLE3-CAMPUS-Khi-noi-that-ke-chuyen-Tu-lang-lon-len- (36).jpg",
+      "caption": "",
+      "width": 1200,
+      "height": 423,
+      "bytes": 71293,
+      "sha256": "aa544f350ce6cfd47441462074023d332c35ae5dd9fdf65c610e82bf5f78c53a",
+      "category": "exterior",
+      "zones_covered": [
+        "Tổng kết triết lý thiết kế F-Ville 3 — Từ làng lớn lên"
+      ],
+      "architectural_notes": "Trang kết thúc hồ sơ thiết kế nội thất F-Ville 3 của TTT Architects.",
+      "board_title": "Lời kết — \"Từ làng lớn lên\" (Biểu tượng tre & Infinity)",
+      "materials": [
+        "Ẩn dụ hình ảnh cây tre làng Việt Nam kết hợp biểu tượng Infinity ánh vàng"
+      ],
+      "dimensions_and_metrics": "Hành trình hiện diện toàn cầu tại hơn 30 quốc gia của FPT Software."
+    },
+    {
+      "index": 36,
+      "filename": "36-kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-3-1758506762.jpg",
+      "source_url": "https://static.kienviet.net/storage/uploads/2025/09/kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-3-1758506762.jpg",
+      "source_section": "gallery",
+      "original_name": "kienviet-FPT-F-VILLE3-CAMPUS-Khi-noi-that-ke-chuyen-Tu-lang-lon-len-(3).jpg",
+      "caption": "",
+      "width": 1200,
+      "height": 527,
+      "bytes": 81688,
+      "sha256": "a7861ff6e14491831c276e45b8facefa3ee25eff979a386d964595d7197953a2",
+      "category": "lobby",
+      "zones_covered": [
+        "Sảnh VIP tầng 1–2",
+        "Cầu thang xoắn ốc",
+        "Băng ghế chờ cạnh cửa kính"
+      ],
+      "architectural_notes": "Phiên bản không có cột chữ \"Lời mở 1\", giữ lại vì độ phân giải đứng cao hơn 25% so với #08.",
+      "board_title": "Sảnh VIP — Cầu thang xoắn ốc (bản crop dọc độ phân giải đứng cao hơn #08)",
+      "materials": [
+        "Cầu thang xoắn ốc kim loại & bậc đá, trần chạy khe LED uốn lượn, sàn tối bóng"
+      ],
+      "dimensions_and_metrics": "1200×527px (chiều cao ảnh lớn hơn #08 giúp quan sát rõ chi tiết lan can thanh đứng cầu thang xoắn)."
+    },
+    {
+      "index": 37,
+      "filename": "37-kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-4-1758506762.jpg",
+      "source_url": "https://static.kienviet.net/storage/uploads/2025/09/kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-4-1758506762.jpg",
+      "source_section": "gallery",
+      "original_name": "kienviet-FPT-F-VILLE3-CAMPUS-Khi-noi-that-ke-chuyen-Tu-lang-lon-len-(4).jpg",
+      "caption": "",
+      "width": 1200,
+      "height": 423,
+      "bytes": 101036,
+      "sha256": "1ef0aeae0d8c723e6a98bbcd126481a76d5bf69eab29a4092995113002c50517",
+      "category": "exterior",
+      "zones_covered": [
+        "Toàn cảnh drone thực tế F-Ville 3 (4.4 ha)",
+        "Cảnh quan vòng tròn giao nhau phía trước công trình",
+        "Mặt hồ/sông phía sau",
+        "Sơ đồ hình khối Infinity"
+      ],
+      "architectural_notes": "Cực kỳ quan trọng để hiệu chỉnh bối cảnh ngoại thất (site context), bồn hoa tròn trước sảnh và mối quan hệ F-Ville 3 với sông/hồ Hòa Lạc.",
+      "board_title": "Bối cảnh hình thành F-Ville 3 + Biểu tượng Infinity & Ảnh Drone toàn cảnh (Uncropped)",
+      "materials": [
+        "Ảnh chụp flycam thực tế mái xanh bậc thang có chữ \"F-VILLE 3\" và mảng xanh đồng tâm phía trước tòa nhà",
+        "Mặt đứng kính + ban công trắng bo cong mềm mại",
+        "Nhà đa năng mái xanh/xanh dương nằm kế bên góc Đông Bắc"
+      ],
+      "dimensions_and_metrics": "Trang đầy đủ không bị cắt phần bên phải như ảnh #02; cho thấy rõ tỷ lệ đường giao thông nội khu, bãi đỗ xe, bồn cỏ tròn cảnh quan và dòng sông bao quanh."
+    },
+    {
+      "index": 38,
+      "filename": "38-kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-7-1758506762.jpg",
+      "source_url": "https://static.kienviet.net/storage/uploads/2025/09/kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-7-1758506762.jpg",
+      "source_section": "gallery",
+      "original_name": "kienviet-FPT-F-VILLE3-CAMPUS-Khi-noi-that-ke-chuyen-Tu-lang-lon-len-(7).jpg",
+      "caption": "",
+      "width": 1200,
+      "height": 564,
+      "bytes": 108445,
+      "sha256": "a1821db9d25b1a5453c8acc6d7be5bb2af27969c1ddd758142ddc3e3795230a1",
+      "category": "lobby",
+      "zones_covered": [
+        "Sảnh chính G (188 m²)"
+      ],
+      "architectural_notes": "Bản zoom rõ hình học trần nan và đường ron sàn chéo của Sảnh G.",
+      "board_title": "Sảnh G — Gather The Teams (bản crop dọc độ phân giải đứng cao hơn #11)",
+      "materials": [
+        "Trần nan song song kết hợp hốc đèn tam giác, vách tam giác chữ G Lobby, ghế băng đa giác tích hợp bồn cây"
+      ],
+      "dimensions_and_metrics": "1200×564px (độ phân giải đứng cao hơn 33% so với #11, không có lề chữ bên trái)."
+    },
+    {
+      "index": 39,
+      "filename": "39-kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-9-1758506763.jpg",
+      "source_url": "https://static.kienviet.net/storage/uploads/2025/09/kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-9-1758506763.jpg",
+      "source_section": "gallery",
+      "original_name": "kienviet-FPT-F-VILLE3-CAMPUS-Khi-noi-that-ke-chuyen-Tu-lang-lon-len-(9).jpg",
+      "caption": "",
+      "width": 1200,
+      "height": 423,
+      "bytes": 131075,
+      "sha256": "fdef8c73c45198469b660d142ecafdcaaf39df288f0d8f0cdafcd42e44c5b4be",
+      "category": "floorplan",
+      "zones_covered": [
+        "Toàn bộ Tầng 1 (1F) và Tầng 2 (2F) — Chương 02 Khi nội thất kể chuyện"
+      ],
+      "architectural_notes": "Bản không cắt lề của mặt bằng 1F–2F.",
+      "board_title": "Mặt bằng 1F & 2F (Bản dàn trang đầy đủ có tiêu đề chương, bổ trợ #03)",
+      "materials": [
+        "Mặt bằng màu phân khu G-L-O-B-A-L đầy đủ viền trên/dưới"
+      ],
+      "dimensions_and_metrics": "1200×423px full spread; dùng #03 (1920px) để đọc số liệu chi tiết và #39 để đối chiếu đầy đủ phần lề trên/dưới."
+    },
+    {
+      "index": 40,
+      "filename": "40-kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-10-1758506763.jpg",
+      "source_url": "https://static.kienviet.net/storage/uploads/2025/09/kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-10-1758506763.jpg",
+      "source_section": "gallery",
+      "original_name": "kienviet-FPT-F-VILLE3-CAMPUS-Khi-noi-that-ke-chuyen-Tu-lang-lon-len-(10).jpg",
+      "caption": "",
+      "width": 1200,
+      "height": 423,
+      "bytes": 106346,
+      "sha256": "a057de9556af5f3c4c0a59d657f608181d8be40c16d9ece93d4638ba0f496c99",
+      "category": "floorplan",
+      "zones_covered": [
+        "Toàn bộ Tầng 3 (3F) và Tầng 4 (4F) — Chương 02 Khi nội thất kể chuyện"
+      ],
+      "architectural_notes": "Bản không cắt lề của mặt bằng 3F–4F.",
+      "board_title": "Mặt bằng 3F & 4F (Bản dàn trang đầy đủ có tiêu đề chương, bổ trợ #04)",
+      "materials": [
+        "Mặt bằng màu phân khu 3F–4F kèm Canteen 4F và Vườn trên mái đầy đủ viền"
+      ],
+      "dimensions_and_metrics": "1200×423px full spread; dùng #04 (1920px) để đọc số liệu và #40 để đối chiếu trọn khung."
+    },
+    {
+      "index": 41,
+      "filename": "41-kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-11-1758506763.jpg",
+      "source_url": "https://static.kienviet.net/storage/uploads/2025/09/kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-11-1758506763.jpg",
+      "source_section": "gallery",
+      "original_name": "kienviet-FPT-F-VILLE3-CAMPUS-Khi-noi-that-ke-chuyen-Tu-lang-lon-len-(11).jpg",
+      "caption": "",
+      "width": 1200,
+      "height": 586,
+      "bytes": 78861,
+      "sha256": "8509d20b6e4a1b8854cf4fffe9f8ad82dc0787fa71162f6104756ed2a516de22",
+      "category": "lobby",
+      "zones_covered": [
+        "Sảnh O tầng 1 (172 m²)"
+      ],
+      "architectural_notes": "Bản zoom rõ cấu trúc các lớp nan Cái kén và đàn bướm treo trần Sảnh O.",
+      "board_title": "Sảnh O — Overcome Yourself (bản crop dọc độ phân giải đứng cao hơn #13)",
+      "materials": [
+        "Cái kén bướm nan kim loại, đàn bướm treo trần, hốc trần LED hữu cơ nhiều lớp"
+      ],
+      "dimensions_and_metrics": "1200×586px (độ phân giải đứng cao hơn 38% so với #13, không có lề chữ bên trái)."
+    },
+    {
+      "index": 42,
+      "filename": "42-kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-16-1758506764.jpg",
+      "source_url": "https://static.kienviet.net/storage/uploads/2025/09/kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-16-1758506764.jpg",
+      "source_section": "gallery",
+      "original_name": "kienviet-FPT-F-VILLE3-CAMPUS-Khi-noi-that-ke-chuyen-Tu-lang-lon-len-(16).jpg",
+      "caption": "",
+      "width": 1200,
+      "height": 423,
+      "bytes": 103379,
+      "sha256": "a1df7f0f63cdbda2fd1ef9686d628463da3d1fdaf613dc1122a182fa05790c90",
+      "category": "floorplan",
+      "zones_covered": [
+        "Mặt bằng bố trí nội thất Khối họp VIP — Tầng 2 (Sảnh VIP cầu thang xoắn + 5 phòng họp VIP)",
+        "Mặt bằng trần Khối họp VIP — Tầng 2",
+        "5 phòng họp VIP (85 m², 75 m², 64 m², 48 m², 34 m²)"
+      ],
+      "architectural_notes": "Bắt buộc giữ lại cùng #06 vì chứa duy nhất bản vẽ Mặt bằng nội thất & Mặt bằng trần Khối họp VIP Tầng 2!",
+      "board_title": "Khối họp VIP Tầng 2 — Bản dàn trang đầy đủ kèm Mặt bằng nội thất & Mặt bằng trần",
+      "materials": [
+        "Bản vẽ CAD mặt bằng & mặt bằng trần Khối họp VIP Tầng 2 nằm ở cột trái (phần bị cắt mất trong bản inline #06)"
+      ],
+      "dimensions_and_metrics": "Thể hiện chính xác vị trí cầu thang xoắn Sảnh VIP 2F nối trực tiếp vào cụm 5 phòng họp VIP và hình dáng trần uốn lượn từng phòng."
+    },
+    {
+      "index": 43,
+      "filename": "43-kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-24-1758506765.jpg",
+      "source_url": "https://static.kienviet.net/storage/uploads/2025/09/kienviet-fpt-f-ville3-campus-khi-noi-that-ke-chuyen-tu-lang-lon-len-24-1758506765.jpg",
+      "source_section": "gallery",
+      "original_name": "kienviet-FPT-F-VILLE3-CAMPUS-Khi-noi-that-ke-chuyen-Tu-lang-lon-len-(24).jpg",
+      "caption": "",
+      "width": 1200,
+      "height": 423,
+      "bytes": 99481,
+      "sha256": "9d9ceadbc7de5ac5afdb0b22f980f0b609911d948d4b67958b3319a3ccf3365b",
+      "category": "floorplan",
+      "zones_covered": [
+        "Mặt bằng bố trí nội thất Chương B — Tầng 1",
+        "Mặt bằng trần Chương B — Tầng 1",
+        "VIP Lounge (655 m²)",
+        "Khu làm việc / Co-working (1,615 m²)",
+        "Phòng CXO (75 m²)"
+      ],
+      "architectural_notes": "Bắt buộc giữ lại cùng #05 vì chứa duy nhất bản vẽ Mặt bằng nội thất & Mặt bằng trần Chương B Tầng 1!",
+      "board_title": "Chương B Tầng 1 (Co-working & VIP Lounge) — Bản dàn trang đầy đủ kèm Mặt bằng nội thất & Mặt bằng trần",
+      "materials": [
+        "Bản vẽ CAD mặt bằng nội thất & mặt bằng trần Chương B Tầng 1 nằm ở cột trái (phần bị cắt mất trong bản inline #05)"
+      ],
+      "dimensions_and_metrics": "VIP Lounge 655 m², Khu làm việc/Co-working 1,615 m², CXO 75 m²; thể hiện rõ hệ trần vòng tròn lớn tại Co-working và trần oval gương tại VIP Lounge."
+    }
+  ],
+  "summary": {
+    "total_unique_images": 43,
+    "category_counts": {
+      "lobby": 17,
+      "exterior": 6,
+      "floorplan": 7,
+      "interior": 8,
+      "section": 4,
+      "courtyard": 1
+    },
+    "verified_key_metrics": {
+      "land_area_ha": 4.4,
+      "land_area_m2": 44000,
+      "total_gfa_m2": 46240,
+      "interior_scope_m2": 21250,
+      "landscape_scope_m2": 24990,
+      "staff_capacity": 7000,
+      "design_year": 2021,
+      "completion_year": 2024,
+      "floor_to_floor_height_m": 3.9,
+      "elevations_m": {
+        "basement": -3.9,
+        "1F": 0.0,
+        "2F": 3.9,
+        "3F": 7.8,
+        "4F": 11.7,
+        "stair_core_tum_thang": 15.6,
+        "roof_top": 18.9
+      },
+      "floor_interior_areas_m2": {
+        "1F": 7500,
+        "2F": 6700,
+        "3F": 5300,
+        "4F_canteen": 1750,
+        "4F_canteen_plan_label": 1836
+      },
+      "acoustics_db": {
+        "auditorium": 60,
+        "executive_and_meeting_rooms": 45
+      },
+      "lighting_spec": {
+        "open_office_min_lux": 400,
+        "min_cri": 85,
+        "outward_daylight_view_ratio": 0.9
+      },
+      "workstation_module_mm": {
+        "cluster_4_seats": "2400x1200x750",
+        "screen_top_height": 1100,
+        "per_person_desk": "1200x600",
+        "lockable_cpu_pedestal_width": 340
+      }
+    }
+  }
+}

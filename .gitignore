@@ -7,6 +7,10 @@ node_modules/
 .next/
 out/
 .turbo/
+apps/web/tsconfig.tsbuildinfo
+*.tsbuildinfo
+apps/web/next-env.d.ts
+next-env.d.ts
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
@@ -30,3 +34,14 @@ venv/
 
 # OS / Editor
 .DS_Store
+.venv-ai/
+
+# Reference press/architecture images (keep fetch script & manifest.json only)
+assets/f-ville-3/references/*.jpg
+assets/f-ville-3/references/*.jpeg
+assets/f-ville-3/references/*.png
+assets/f-ville-3/references/*.webp
+
+# Raw / superseded intermediate 3D binaries
+assets/avatar/pochacco-raw.glb
+assets/f-ville-3/f-ville-3-blockout.glb

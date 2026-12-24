@@ -1,0 +1,14 @@
+# TASK-025: Studio `.glb` Upload, Reconstruction Job Queue UI & Hardened Web Container (`apps/web`)
+- **Phase:** P4-WEB
+- **Security Gate:** [SECURITY_HITL_REQUIRED]
+- **Target Files:** apps/web/src/app/studio/page.tsx, apps/web/src/components/studio/JobQueuePanel.tsx, apps/web/src/app/__tests__/studio.test.ts, apps/web/Dockerfile
+
+## Objective
+Implement the `/studio` workspace for creating locations, uploading validated `.glb` scenes, and launching/monitoring async 3D reconstruction jobs, plus the hardened multi-stage non-root `apps/web/Dockerfile` ready for Nginx gateway routing.
+
+## Acceptance Criteria
+- [ ] `apps/web/src/app/studio/page.tsx` (`'use client'`) provides three clear workflows over relative `/api/v1` endpoints: (1) Create Location form (`POST /api/v1/locations` with slug/WGS84 lat-lon validation), (2) Direct `.glb` Scene Upload form (`POST /api/v1/locations/:slug/scenes` accepting `.glb` file, title, optional `scene_config` JSON, and publish flag), and (3) AI Reconstruction Job launcher (`POST /api/v1/jobs` supporting JSON prompt or multipart source upload).
+- [ ] Security constraint (`SPEC.md`): Before uploading a `.glb` file in `studio/page.tsx`, client preflight validation runs `validateGlbBuffer()` to reject invalid magic bytes (non-`glTF`), non-v2 headers, or files exceeding `100 MiB` (`104_857_600` bytes) immediately with clear user feedback without sending oversized/corrupt payloads to the API; all error messages come from sanitized `ApiError` responses.
+- [ ] `apps/web/src/components/studio/JobQueuePanel.tsx` (`'use client'`) lists jobs via `listJobs` with status filtering (`queued`, `processing`, `completed`, `failed`), polls on a bounded interval (`>= 3000ms`) ONLY while active (`queued`/`processing`) jobs exist, aborts in-flight fetches and clears timers strictly on unmount, renders `AssetMetadata` stats for completed jobs, and links completed jobs to their `/locations/[slug]` viewer.
+- [ ] Security constraint (`[SECURITY_HITL_REQUIRED]`): `apps/web/Dockerfile` uses a hardened multi-stage `node:20-alpine` build copying only Next.js `standalone`, `.next/static`, and `public` artifacts, creates and runs as a non-root user (`nextjs`, UID `1001`), sets `NODE_ENV=production`, `NEXT_TELEMETRY_DISABLED=1`, `PORT=3000`, `HOSTNAME=0.0.0.0` (for private Docker network `http://web:3000` routing from `infra/nginx`), defaults `NEXT_PUBLIC_API_BASE_URL=/api/v1` and `NEXT_PUBLIC_STORAGE_BASE_URL=/storage`, contains zero hardcoded secrets, exposes port `3000`, and defines a `HEALTHCHECK` against `http://127.0.0.1:3000/`.
+- [ ] `apps/web/src/app/__tests__/studio.test.ts` tests `.glb` invalid magic-byte and `> 100 MiB` preflight rejection (asserting `fetch` is never called), location & job submission payloads, and `JobQueuePanel` bounded polling stop/unmount cleanup; `npm test`, `npm run lint`, `npx tsc --noEmit`, and `npm run build` all pass with exit code `0`.
