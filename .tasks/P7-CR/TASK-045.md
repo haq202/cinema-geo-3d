@@ -1,0 +1,31 @@
+# TASK-045: Update F-Ville 3 Real Architectural Footprint Spec from Complete KienViet TTT Architects Reference Set
+- **Phase:** P7-CR
+- **Security Gate:** NONE
+- **Target Files:** assets/f-ville-3/footprint.json, assets/f-ville-3/validate_footprint.py
+
+## Objective
+Upgrade `assets/f-ville-3/footprint.json` and `assets/f-ville-3/validate_footprint.py` by calibrating all geometry, floor elevations, facade segments, stairwell slab cutouts, G-L-O-B-A-L lobbies, interior compartments, Courtyard L, and 5 outdoor tree types directly against the complete 43-board KienViet / TTT Architects archive (`assets/f-ville-3/references/manifest.json`).
+
+## Acceptance Criteria
+- [ ] **Scale-Calibrated 4-Story Undulating Organic Ring & 5 Cores (`assets/f-ville-3/footprint.json`):**
+  - Calibrate 1F–4F closed organic polygons strictly to the `0–50m` scale bar on reference boards `#03`/`#04` and master section `#10` (no approximate circle/cylinder shortcuts):
+    - Exact floor elevations from section `#10`: `basement: -3.9m`, `1F: 0.0m`, `2F: +3.9m`, `3F: +7.8m`, `4F: +11.7m`, `stair_core_tum_thang: +15.6m`, `roof_top: +18.3m` (floor-to-floor height `3.9m`).
+    - Floorplate areas matching TTT Architects boards (`±10%`): `1F: 7,500 m²`, `2F: 6,700 m²`, `3F: 5,300 m²` (+ northeast setback green roofs `273 m²` & `308 m²`), `4F: Canteen 1,836 m²` (+ terraced green roofs `271 m²`, `483 m²` & north/east green roof slabs).
+    - Define **5 distinct cylindrical/oval vertical circulation & WC cores** protruding into Courtyard L, specifying beige-grey perforated louver cladding (`#b8b1a6`), elevator shafts, stair flights, and male/female WC layouts inside cores.
+- [ ] **Authentic G-L-O-B-A-L Lobbies, Zones & Material Palette (`assets/f-ville-3/footprint.json`):**
+  - Encode architectural features, floor placements, areas, and non-glare PBR material palettes (strictly forbidding `#FFFFFF` albedo) from `assets/f-ville-3/references/manifest.json` for every G-L-O-B-A-L zone:
+    - **G (Gather Teams):** Sảnh chính G (`188 m²`, 13 triangular LED ceiling panels, faceted bench, Coder statue), Sảnh họp VIP (`162 m²`), Phòng khánh tiết (`53 m²`), Phòng hội thảo (`273 m²`), Khu Yoga (`106 m²`), Gym (`112.5 m²`), Giải trí (`85 m²`); 2F Sảnh VIP (`98 m²`, helical staircase) + Khối họp VIP (`85/75/64/48/34 m²`) + Sảnh Sky (`220 m²`) + Sky Bar 2F; 3F Sảnh Sky (`188 m²`); 4F Canteen (`1,836 m²`).
+    - **L (Lead The Ways):** Sảnh phụ L (`220 m²`, concentric LED ceiling rings & suspended mirror pebbles), Guesthouse Reception 1 & 2 (`53 m²`), 4 Continent Guest Lounges (Châu Á `34 m²`, Châu Âu `34 m²`, Châu Mỹ `52 m²`, Châu Phi), Guesthouse rooms (`25–34 m²`), Nhà trẻ (`149 m²`), Phòng y tế (`40 m²`), Siêu thị F-Market (`74 m²`), Phòng giặt (`32 m²`), Hair Salon (`28 m²`), Mom room (`25 m²`).
+    - **O (Overcome Yourself):** Sảnh phụ O (`172 m²`, metallic butterfly cocoon sculpture & flying butterfly ceiling cluster) + double-height tiered **Hội trường (`400 m²`)** spanning 1F–2F + backstage (`45 m²`) & technical room (`100 m²`).
+    - **B (Broaden The Horizons):** Sảnh B (`172 m²`, stepped stair & nested white/brass portal frames), VIP Lounge (`655 m²`, reflective circular LED ceiling cove, curved wood-slat bar & buffet, VIP dining), Co-working (`1,615 m²`, ring LEDs, column swings, white planter dividers, colorful poufs), Phòng CXO (`75 m²`), and 2F–3F Open/Floating/ODC office bays (`2400×1200mm` 4-seat clusters).
+    - **A (Access To The Future):** Sảnh A (`51 m²`), Sảnh lễ tân (`168 m²`, vertical oak slats transitioning to matte grey panels, faceted white FPT reception counter), Shared Services Center — **SSC (`328 m²`)**, and adjacent 1F offices.
+- [ ] **Facade Segmentation, Doorways, Multi-Floor Stairs with `stairwell_cutout`, Elevators & Landscape:**
+  - Define explicit **facade segmentation** separating solid concrete/painted architectural walls vs recessed dark-framed (`#2f363d`) blue-grey ribbon windows (`#46677a`) along outer and courtyard facades (never 100% glass), plus cantilevered off-white slab/balcony bands (`#cfd3d6`).
+  - Enumerate **all exterior & interior doorways** for every compartment (office bays, VIP meeting rooms, Auditorium, VIP Lounge, Co-working, SSC, Guesthouse/Gym/Yoga, Pantries, Canteen 4F, WC Nam/Nữ, rooftop garden exits) with clear opening `width >= 1.6m`, `height >= 2.3m`, and door swing angle `75–90°`.
+  - Define **multi-floor stair flights** connecting `1F (0.0m) -> 2F (3.9m) -> 3F (7.8m) -> 4F (11.7m)` with slope `<= 32°`, landings, and exact **`stairwell_cutout`** 2D polygons on each upper floor slab matching 100% of the stair egress opening (`headroom >= 2.4m`).
+  - Define elevator bank nodes (`INTERACT_elevator_1F`, `INTERACT_elevator_2F`, `INTERACT_elevator_3F`, `INTERACT_elevator_4F`) and `INTERACT_*` nodes covering all G-L-O-B-A-L lobbies, Auditorium, VIP Lounge/Co-working, SSC, VIP Meeting rooms, Pantries, Canteen 4F, Courtyard L, and Outdoor Recreation.
+  - Define **Courtyard L (Liberate All Limits)** concentric 3-tier green amphitheater mound + white Infinity sculpture + secondary concentric plaza, and outdoor campus landscape with **5 distinct tree types** (`multi_tier_shade`, `tall_palm_columnar`, `trimmed_shrub_hedge`, `indoor_planter_pot`, `riverside_flower_reed`).
+- [ ] **Deterministic Validator (`assets/f-ville-3/validate_footprint.py`, Python 3 stdlib only):**
+  - Validates JSON schema, closed non-self-intersecting floor polygons, exact elevations (`0.0 / 3.9 / 7.8 / 11.7 / 15.6 / 18.3m`), floor areas (`±10%`), presence of 5 circulation cores, solid-vs-window facade ratio (glass ratio strictly `< 0.70`), zero `#FFFFFF` albedo colors in material spec, every compartment doorway `>= 1.6m x 2.3m`, every stair flight `1F->4F` (`slope <= 32°`) paired with a valid upper-slab `stairwell_cutout` containing the stair exit (`headroom >= 2.4m`), Courtyard L Infinity sculpture spec, `>= 5` distinct tree types, `SPAWN_POINT`, and all `INTERACT_*` nodes (including `INTERACT_elevator_1F..4F` and all G-L-O-B-A-L lobbies).
+- [ ] **Deterministic Gate verification:** `python3 assets/f-ville-3/validate_footprint.py` exits `0` with a full audit summary.
+- [ ] **GitHub Issue linkage:** The PR description MUST include `Closes #60`.

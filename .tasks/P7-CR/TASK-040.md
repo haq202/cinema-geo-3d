@@ -1,0 +1,27 @@
+# TASK-040: Lighting/Contrast/Shadow Calibration, Out-of-Bounds Auto-Respawn & Multi-Floor Elevator Selector (`apps/web`)
+- **Phase:** P7-CR
+- **Security Gate:** NONE
+- **Target Files:** apps/web/src/engine/LightingEnvironment.ts, apps/web/src/engine/SceneManager.ts, apps/web/src/engine/PlayerController.ts, apps/web/src/components/viewer/GameHUD.tsx, apps/web/src/components/viewer/__tests__/lightingRespawnElevator.test.ts
+
+## Objective
+Fix overexposed/bright maps by calibrating Three.js lighting, tone mapping, shadows, sky/fog, and material contrast; add Out-of-Bounds Auto-Respawn in `PlayerController.ts` so players cannot fall endlessly off the map; and enable multi-floor traversal via smooth BVH stair/ramp climbing and an `[E]` elevator floor-selector menu (`1F / 2F / 3F / 4F`).
+
+## Acceptance Criteria
+- [ ] Lighting, Contrast & Shadow Calibration (`apps/web/src/engine/LightingEnvironment.ts`, `apps/web/src/engine/SceneManager.ts`, pure Three.js with zero React imports):
+  - Enforce `THREE.ACESFilmicToneMapping` and calibrate default `toneMappingExposure` into `0.90–1.05` (e.g. `0.96`), while preserving `setExposure()` / `applySceneConfig()` API compatibility for existing unit tests.
+  - Reduce default `AmbientLight` (`~0.18–0.28`) and `HemisphereLight` (`~0.30–0.45`, sky blue tint / warm muted ground bounce) intensities, and strengthen depth via `DirectionalLight` with `PCFSoftShadowMap`, higher-resolution shadow map (`2048x2048`), campus-scaled orthographic shadow frustum (updated to fit loaded scene `Box3`), and tuned `shadow.bias` / `shadow.normalBias`.
+  - Configure a soft daytime sky `scene.background` (e.g. muted sky blue `#cfe0f5`) and subtle atmospheric distance `scene.fog` (e.g. `THREE.Fog` / `THREE.FogExp2`) cleared cleanly on `dispose()`; dial back `PostProcessing` default bloom glare (e.g. higher threshold `>= 1.0` or reduced strength `<= 0.12`) so bright white surfaces never wash out.
+  - On `SceneManager.loadScene()`, traverse visible renderable meshes (excluding hidden `COLLIDER_*` meshes) to enable `castShadow`/`receiveShadow` appropriately and clamp extreme `MeshStandardMaterial`/`MeshPhysicalMaterial` values (`roughness` floor to prevent mirror/chalk glare, `envMapIntensity` moderated, `metalness` bounded) so walls, floors, furniture, and foliage separate cleanly.
+- [ ] Out-of-Bounds Auto-Respawn & Stair/Ramp Climbing (`apps/web/src/engine/PlayerController.ts`, `apps/web/src/engine/SceneManager.ts`):
+  - Store the active `SPAWN_POINT` coordinates/yaw whenever `spawnAt()` is called and configure optional campus XZ bounds (`setWorldBounds(box)` derived from the loaded scene `Box3` with a safe margin in `SceneManager.loadScene()`).
+  - During `PlayerController.update()`, whenever `feetPosition.y < -5` (configurable `minY = -5`) OR `feetPosition` exits the configured XZ campus boundary, automatically respawn the player back to the stored `SPAWN_POINT`, reset `velocity` to `(0, 0, 0)`, preserve a stable view orientation (restoring spawn yaw / level pitch without disorienting roll), invoke `onRespawn({ reason, position })`, and dispatch a lightweight `window` `CustomEvent("player:respawn", { detail: { reason, position } })` (guarded by `typeof window !== "undefined"`).
+  - Enhance BVH capsule traversal so walking up stairs/ramps (`COLLIDER_Stairs` / walkable slopes up to ~`38°–42°` and small riser step-ups `<= 0.30m`) climbs smoothly without snagging or clipping through walls.
+- [ ] HUD Respawn Notice & `[E]` Elevator Floor Selector (`apps/web/src/components/viewer/GameHUD.tsx`, zero Three.js imports):
+  - Listen for `player:respawn` events on `window` and show a brief, non-blocking auto-dismissing HUD notice (e.g. *"Bạn đã ra ngoài khu vực cho phép — đã đưa về điểm xuất phát"* for ~`3s`, cleaned up on unmount).
+  - Upgrade `[E]` interaction panel when `activePoint.nodeName` matches `INTERACT_elevator_*` (case-insensitive prefix): display a dedicated **Elevator Floor Selector** (`1F`, `2F`, `3F`, `4F`) listing matching elevator lobby points parsed from `interactPoints` (highlighting the current floor), and clicking any floor button dispatches `requestTeleport(targetPoint.position, targetPoint.id)` to teleport the player directly to that floor's elevator lobby and close the panel; retain standard info & fast-travel list for non-elevator `INTERACT_*` nodes.
+- [ ] Unit tests (`apps/web/src/components/viewer/__tests__/lightingRespawnElevator.test.ts`):
+  - Verify calibrated `LightingEnvironment` / `SceneManager` defaults (`ACESFilmicToneMapping`, `0.90 <= toneMappingExposure <= 1.05`, reduced ambient/hemisphere intensity, `PCFSoftShadowMap` shadows, sky background, fog, material contrast normalization, and clean `dispose()`).
+  - Verify `PlayerController` Out-of-Bounds Auto-Respawn when falling below `Y < -5` and when crossing outside configured XZ bounds (position reset to `SPAWN_POINT`, velocity zeroed, stable yaw/pitch, `onRespawn` callback & `player:respawn` event fired) and smooth stair/ramp ascent on a sloped BVH collider.
+  - Verify `GameHUD` renders the brief respawn toast upon `player:respawn` and renders the `1F / 2F / 3F / 4F` elevator floor selector when pressing `[E]` at an `INTERACT_elevator_*` node, invoking `requestTeleport` to the selected floor's lobby coordinates.
+- [ ] Deterministic Gate verification: `cd apps/web && npm run lint && npx tsc --noEmit && npm test && npm run build` exits `0`.
+- [ ] GitHub Issue linkage: The PR description MUST include `Closes #51`.

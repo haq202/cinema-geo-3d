@@ -1,0 +1,44 @@
+workflow:
+  name: spec-driven-agentic-sdlc
+  spec_file: "./SPEC.md"
+  tasks_dir: "./.tasks"
+
+models:
+  planner: "neon"
+  coder: "sonnet-5.5"
+  reviewer: "opus-5.5"
+
+guardrails:
+  max_review_iterations: 3
+  on_max_iterations_exceeded: "ESCALATE_TO_PLANNER_AND_HALT"
+  deterministic_pre_check:
+    - "cargo check --workspace && cargo test --workspace"
+    - "cd apps/web && npm run lint && npx tsc --noEmit"
+    - "cd pipeline-ai && pytest"
+
+security_hitl_gate:
+  require_human_approval_on:
+    paths:
+      - "infra/nginx/**"
+      - "docker-compose.yml"
+      - "**/migrations/**"
+      - "**/.env*"
+    keywords_in_diff:
+      - "unsafe "
+      - "CORS"
+      - "0.0.0.0"
+      - "AWS_SECRET"
+      - "chmod 777"
+
+review_rubric:
+  focus:
+    - "Security: SQLi, SSRF, path traversal, file upload validation (.glb), secret leaks."
+    - "Scalability: N+1 queries, blocking async Rust runtime, WebGL VRAM leaks (missing dispose), unbounded memory."
+  output_schema: "strict_json" # { status: PASS|FAIL, severity: LOW|MED|HIGH|SEC_ALERT, comments: [] }
+
+github_mcp:
+  auto_create_pr: true
+  auto_merge_on_pass: true
+  on_bug_detected:
+    action: "CREATE_ISSUE_AND_BRANCH"
+    branch_prefix: "fix/issue-"
