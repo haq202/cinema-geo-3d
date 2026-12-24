@@ -7,9 +7,9 @@ import { SMAAPass } from "three/examples/jsm/postprocessing/SMAAPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import { disposeRenderTarget, disposeTexture } from "@/lib/dispose";
 
-export const DEFAULT_BLOOM_STRENGTH = 0.35;
-export const DEFAULT_BLOOM_RADIUS = 0.4;
-export const DEFAULT_BLOOM_THRESHOLD = 0.85;
+export const DEFAULT_BLOOM_STRENGTH = 0.08;
+export const DEFAULT_BLOOM_RADIUS = 0.25;
+export const DEFAULT_BLOOM_THRESHOLD = 1.1;
 export const MAX_POST_PROCESSING_DPR = 2;
 
 export interface PostProcessingOptions {

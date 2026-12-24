@@ -4,8 +4,15 @@ import { disposeObject3D, disposeScene } from "@/lib/dispose";
 import type { BoundingBox, SceneDto } from "@/lib/types";
 import { AnimationRig } from "./AnimationRig";
 import { AssetLoader, type LoadedAsset } from "./AssetLoader";
-import { LightingEnvironment } from "./LightingEnvironment";
-import { PlayerController, type CameraMode } from "./PlayerController";
+import {
+  LightingEnvironment,
+  normalizeSceneMaterialsAndShadows,
+} from "./LightingEnvironment";
+import {
+  PlayerController,
+  type CameraMode,
+  type PlayerRespawnEventDetail,
+} from "./PlayerController";
 import { PostProcessing } from "./PostProcessing";
 import { RaycastPicker, type RaycastHit } from "./RaycastPicker";
 import { RendererSetup } from "./RendererSetup";
@@ -57,6 +64,7 @@ export interface SceneManagerOptions {
   onPointerLockChange?: (locked: boolean) => void;
   onCameraModeChange?: (mode: CameraMode) => void;
   onNearbyInteractChange?: (interactId: string | null) => void;
+  onRespawn?: (detail: PlayerRespawnEventDetail) => void;
   onContextLost?: (event: Event) => void;
   onContextRestored?: (event: Event) => void;
 }
@@ -136,6 +144,7 @@ export class SceneManager {
   private onPointerLockChangeCallback?: (locked: boolean) => void;
   private onCameraModeChangeCallback?: (mode: CameraMode) => void;
   private onNearbyInteractChangeCallback?: (interactId: string | null) => void;
+  private onRespawnCallback?: (detail: PlayerRespawnEventDetail) => void;
   private onContextLostCallback?: (event: Event) => void;
   private onContextRestoredCallback?: (event: Event) => void;
 
@@ -227,6 +236,7 @@ export class SceneManager {
     this.onPointerLockChangeCallback = options.onPointerLockChange;
     this.onCameraModeChangeCallback = options.onCameraModeChange;
     this.onNearbyInteractChangeCallback = options.onNearbyInteractChange;
+    this.onRespawnCallback = options.onRespawn;
     this.onContextLostCallback = options.onContextLost;
     this.onContextRestoredCallback = options.onContextRestored;
 
@@ -307,6 +317,7 @@ export class SceneManager {
         onPointerLockChange: (locked) => this.onPointerLockChangeCallback?.(locked),
         onCameraModeChange: (mode) => this.onCameraModeChangeCallback?.(mode),
         onNearbyInteractChange: (interactId) => this.onNearbyInteractChangeCallback?.(interactId),
+        onRespawn: (detail) => this.onRespawnCallback?.(detail),
       });
 
     this.raycastPicker =
@@ -420,6 +431,7 @@ export class SceneManager {
 
       const parsedNodes = parseSceneNodes(asset.scene);
       this.parsedSceneNodes = parsedNodes;
+      normalizeSceneMaterialsAndShadows(asset.scene);
 
       this.scene.add(asset.scene);
       this.currentModelRoot = asset.scene;
@@ -429,6 +441,8 @@ export class SceneManager {
       const frameBox = !asset.stats.boundingBox.isEmpty()
         ? asset.stats.boundingBox
         : toBox3FromDto(sceneInput.bounding_box);
+      this.lightingEnvironment.fitToSceneBox?.(frameBox);
+
       if (this.controllerMode === "player") {
         if (frameBox && !frameBox.isEmpty()) {
           frameBox.getSize(this.scratchSize);
@@ -438,6 +452,7 @@ export class SceneManager {
           this.camera.updateProjectionMatrix();
         }
         this.playerController.setColliders(parsedNodes.colliderMeshes);
+        this.playerController.setWorldBounds?.(frameBox);
         this.playerController.setInteractPoints(parsedNodes.interactPoints);
         this.playerController.spawnAt(parsedNodes.spawnPoint.position, parsedNodes.spawnPoint.yaw);
       } else {
@@ -665,6 +680,7 @@ export class SceneManager {
     this.onPointerLockChangeCallback = undefined;
     this.onCameraModeChangeCallback = undefined;
     this.onNearbyInteractChangeCallback = undefined;
+    this.onRespawnCallback = undefined;
     this.onContextLostCallback = undefined;
     this.onContextRestoredCallback = undefined;
   }
@@ -705,6 +721,7 @@ export class SceneManager {
   private clearCurrentModel(): void {
     this.raycastPicker.clearTargets();
     this.playerController.clearColliders();
+    this.playerController.clearWorldBounds?.();
     this.playerController.setInteractPoints([]);
     this.parsedSceneNodes = null;
     if (this.currentModelRoot) {
