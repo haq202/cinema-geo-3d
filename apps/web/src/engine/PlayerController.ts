@@ -586,6 +586,7 @@ export class PlayerController {
   private cameraMode: CameraMode;
   private pointerLocked = false;
   private grounded = false;
+  private enabled = true;
   private disposed = false;
 
   private yaw = 0;
@@ -627,7 +628,7 @@ export class PlayerController {
   private readonly scratchToPoint = new THREE.Vector3();
 
   private readonly handleCanvasClick = (): void => {
-    if (this.disposed || this.pointerLocked) {
+    if (this.disposed || !this.enabled || this.pointerLocked) {
       return;
     }
     this.requestPointerLock();
@@ -656,7 +657,7 @@ export class PlayerController {
   };
 
   private readonly handleMouseMove = (event: MouseEvent): void => {
-    if (this.disposed) {
+    if (this.disposed || !this.enabled) {
       return;
     }
     const isLocked =
@@ -682,7 +683,7 @@ export class PlayerController {
   };
 
   private readonly handleKeyDown = (event: KeyboardEvent): void => {
-    if (this.disposed || isEditableElement(event.target)) {
+    if (this.disposed || !this.enabled || isEditableElement(event.target)) {
       return;
     }
 
@@ -926,6 +927,48 @@ export class PlayerController {
     this.isMovingHorizontally = false;
     this.isSprinting = false;
     this.actualHorizontalSpeed = 0;
+  }
+
+  setEnabled(enabled: boolean): void {
+    if (this.disposed) {
+      return;
+    }
+    const next = Boolean(enabled);
+    if (next === this.enabled) {
+      return;
+    }
+    this.enabled = next;
+    if (!next) {
+      this.clearInputState();
+      this.exitPointerLock();
+    }
+  }
+
+  restorePose(
+    position: THREE.Vector3 | readonly [number, number, number],
+    yaw: number,
+    pitch: number,
+    cameraMode?: CameraMode,
+  ): void {
+    if (this.disposed) {
+      return;
+    }
+    const target = toVector3(position);
+    this.feetPosition.copy(target);
+    this.velocity.set(0, 0, 0);
+    this.jumpQueued = false;
+    this.actualHorizontalSpeed = 0;
+    if (Number.isFinite(yaw)) {
+      this.yaw = yaw;
+    }
+    if (Number.isFinite(pitch)) {
+      this.pitch = clamp(pitch, -MAX_PLAYER_PITCH_RAD, MAX_PLAYER_PITCH_RAD);
+    }
+    if (cameraMode) {
+      this.setCameraMode(cameraMode);
+    }
+    this.syncCameraAndAvatar();
+    this.updateNearbyInteract();
   }
 
   setColliders(meshes: readonly THREE.Mesh[]): void {

@@ -7,7 +7,6 @@ import type { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js
 import type { Pass } from "three/examples/jsm/postprocessing/Pass.js";
 import type { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import type { SMAAPass } from "three/examples/jsm/postprocessing/SMAAPass.js";
-import type { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AnimationRig } from "@/engine/AnimationRig";
 import { LightingEnvironment } from "@/engine/LightingEnvironment";
@@ -352,7 +351,7 @@ describe("LightingEnvironment", () => {
 });
 
 describe("PostProcessing", () => {
-  it("wires RenderPass, UnrealBloomPass, SMAAPass, OutputPass and disposes composer targets & passes", () => {
+  it("wires RenderPass, SMAAPass, OutputPass without UnrealBloomPass, defaults to direct render, and disposes targets & passes", () => {
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera();
     const renderer = {
@@ -382,13 +381,6 @@ describe("PostProcessing", () => {
     } as unknown as EffectComposer;
 
     const renderPass = { enabled: true, dispose: vi.fn() } as unknown as RenderPass;
-    const bloomPass = {
-      enabled: true,
-      renderTargetBright: { dispose: vi.fn() },
-      renderTargetsHorizontal: [{ dispose: vi.fn() }],
-      renderTargetsVertical: [{ dispose: vi.fn() }],
-      dispose: vi.fn(),
-    } as unknown as UnrealBloomPass;
     const smaaPass = {
       enabled: true,
       edgesRT: { dispose: vi.fn() },
@@ -408,23 +400,25 @@ describe("PostProcessing", () => {
       dpr: 1.5,
       composer,
       renderPass,
-      bloomPass,
       smaaPass,
       outputPass,
     });
 
-    expect(passes).toEqual([renderPass, bloomPass, smaaPass, outputPass]);
+    expect(passes).toEqual([renderPass, smaaPass, outputPass]);
+    expect(post.isEnabled).toBe(false);
+    expect(post.isBloomEnabled).toBe(false);
     expect(composer.setPixelRatio).toHaveBeenCalledWith(1.5);
     expect(composer.setSize).toHaveBeenCalledWith(1280, 720);
 
-    post.render(0.016);
-    expect(composer.render).toHaveBeenCalledTimes(1);
-    expect(renderer.render).not.toHaveBeenCalled();
-
-    post.setEnabled(false);
+    // Defaults to direct renderer output to avoid double-gamma whiteout
     post.render(0.016);
     expect(renderer.render).toHaveBeenCalledTimes(1);
+    expect(composer.render).not.toHaveBeenCalled();
+
+    post.setEnabled(true);
+    post.render(0.016);
     expect(composer.render).toHaveBeenCalledTimes(1);
+    expect(renderer.render).toHaveBeenCalledTimes(1);
 
     post.setSize(640, 480, 3); // dpr capped at 2
     expect(composer.setPixelRatio).toHaveBeenLastCalledWith(2);
@@ -435,7 +429,6 @@ describe("PostProcessing", () => {
 
     expect(post.isDisposed).toBe(true);
     expect(renderPass.dispose).toHaveBeenCalledTimes(1);
-    expect(bloomPass.dispose).toHaveBeenCalledTimes(1);
     expect(smaaPass.dispose).toHaveBeenCalledTimes(1);
     expect(outputPass.dispose).toHaveBeenCalledTimes(1);
     expect(rt1.dispose).toHaveBeenCalledTimes(1);

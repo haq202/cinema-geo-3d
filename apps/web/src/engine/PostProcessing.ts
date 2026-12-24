@@ -4,12 +4,8 @@ import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import type { Pass } from "three/examples/jsm/postprocessing/Pass.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { SMAAPass } from "three/examples/jsm/postprocessing/SMAAPass.js";
-import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import { disposeRenderTarget, disposeTexture } from "@/lib/dispose";
 
-export const DEFAULT_BLOOM_STRENGTH = 0.08;
-export const DEFAULT_BLOOM_RADIUS = 0.25;
-export const DEFAULT_BLOOM_THRESHOLD = 1.1;
 export const MAX_POST_PROCESSING_DPR = 2;
 
 export interface PostProcessingOptions {
@@ -20,13 +16,8 @@ export interface PostProcessingOptions {
   height?: number;
   dpr?: number;
   enabled?: boolean;
-  bloomEnabled?: boolean;
-  bloomStrength?: number;
-  bloomRadius?: number;
-  bloomThreshold?: number;
   composer?: EffectComposer;
   renderPass?: RenderPass;
-  bloomPass?: UnrealBloomPass;
   smaaPass?: SMAAPass;
   outputPass?: OutputPass;
 }
@@ -47,7 +38,8 @@ function clampDpr(value: number | undefined, fallback: number): number {
 }
 
 /**
- * Pure Three.js post-processing pipeline (RenderPass -> UnrealBloomPass -> SMAAPass -> OutputPass).
+ * Pure Three.js post-processing pipeline (RenderPass -> SMAAPass -> OutputPass).
+ * Defaults to direct renderer output (`enabled = false`) to avoid EffectComposer double-gamma whiteout.
  */
 export class PostProcessing {
   readonly renderer: THREE.WebGLRenderer;
@@ -55,7 +47,6 @@ export class PostProcessing {
   readonly camera: THREE.Camera;
   readonly composer: EffectComposer;
   readonly renderPass: RenderPass;
-  readonly bloomPass: UnrealBloomPass;
   readonly smaaPass: SMAAPass;
   readonly outputPass: OutputPass;
 
@@ -79,7 +70,7 @@ export class PostProcessing {
     this.renderer = options.renderer;
     this.scene = options.scene;
     this.camera = options.camera;
-    this.enabled = options.enabled ?? true;
+    this.enabled = options.enabled ?? false;
 
     const rendererSize = new THREE.Vector2(1, 1);
     if (typeof this.renderer.getSize === "function") {
@@ -97,20 +88,10 @@ export class PostProcessing {
 
     this.composer = options.composer ?? new EffectComposer(this.renderer);
     this.renderPass = options.renderPass ?? new RenderPass(this.scene, this.camera);
-    this.bloomPass =
-      options.bloomPass ??
-      new UnrealBloomPass(
-        new THREE.Vector2(effectiveWidth, effectiveHeight),
-        options.bloomStrength ?? DEFAULT_BLOOM_STRENGTH,
-        options.bloomRadius ?? DEFAULT_BLOOM_RADIUS,
-        options.bloomThreshold ?? DEFAULT_BLOOM_THRESHOLD,
-      );
-    this.bloomPass.enabled = options.bloomEnabled ?? true;
     this.smaaPass = options.smaaPass ?? new SMAAPass(effectiveWidth, effectiveHeight);
     this.outputPass = options.outputPass ?? new OutputPass();
 
     this.composer.addPass(this.renderPass);
-    this.composer.addPass(this.bloomPass);
     this.composer.addPass(this.smaaPass);
     this.composer.addPass(this.outputPass);
 
@@ -122,7 +103,7 @@ export class PostProcessing {
   }
 
   get isBloomEnabled(): boolean {
-    return this.bloomPass.enabled;
+    return false;
   }
 
   get isDisposed(): boolean {
@@ -137,10 +118,8 @@ export class PostProcessing {
   }
 
   setBloomEnabled(enabled: boolean): void {
-    if (this.disposed) {
-      return;
-    }
-    this.bloomPass.enabled = Boolean(enabled);
+    // Bloom is intentionally removed to prevent whiteout glare.
+    void enabled;
   }
 
   setSize(width: number, height: number, dpr?: number): void {
@@ -177,7 +156,6 @@ export class PostProcessing {
     const passes = new Set<Pass>([
       ...(this.composer.passes ?? []),
       this.renderPass,
-      this.bloomPass,
       this.smaaPass,
       this.outputPass,
     ]);
@@ -192,18 +170,6 @@ export class PostProcessing {
     disposeRenderTarget(this.smaaPass.weightsRT);
     disposeTexture(this.smaaPass.areaTexture);
     disposeTexture(this.smaaPass.searchTexture);
-
-    disposeRenderTarget(this.bloomPass.renderTargetBright);
-    if (Array.isArray(this.bloomPass.renderTargetsHorizontal)) {
-      for (const rt of this.bloomPass.renderTargetsHorizontal) {
-        disposeRenderTarget(rt);
-      }
-    }
-    if (Array.isArray(this.bloomPass.renderTargetsVertical)) {
-      for (const rt of this.bloomPass.renderTargetsVertical) {
-        disposeRenderTarget(rt);
-      }
-    }
 
     disposeRenderTarget(this.composer.renderTarget1);
     disposeRenderTarget(this.composer.renderTarget2);

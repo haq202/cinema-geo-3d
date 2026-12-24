@@ -4,22 +4,21 @@ import { disposeRenderTarget, disposeTexture } from "@/lib/dispose";
 import type { SceneConfig } from "@/lib/types";
 import { COLLIDER_NODE_PREFIX } from "./SceneNodeParser";
 
-export const DEFAULT_AMBIENT_INTENSITY = 0.22;
-export const DEFAULT_EXPOSURE = 0.96;
-export const DEFAULT_KEY_LIGHT_INTENSITY = 1.9;
-export const DEFAULT_HEMISPHERE_INTENSITY = 0.36;
+export const DEFAULT_AMBIENT_INTENSITY = 0.16;
+export const DEFAULT_EXPOSURE = 0.82;
+export const DEFAULT_KEY_LIGHT_INTENSITY = 1.45;
+export const DEFAULT_HEMISPHERE_INTENSITY = 0.55;
 export const DEFAULT_SHADOW_MAP_SIZE = 2048;
 export const DEFAULT_SHADOW_BIAS = -0.0004;
 export const DEFAULT_SHADOW_NORMAL_BIAS = 0.03;
-export const DEFAULT_SKY_COLOR = 0xcfe0f5;
-export const DEFAULT_HEMI_SKY_COLOR = 0xdbeafe;
-export const DEFAULT_HEMI_GROUND_COLOR = 0x5c4d3c;
-export const DEFAULT_FOG_COLOR = 0xd7e4f2;
-export const DEFAULT_FOG_NEAR = 60;
-export const DEFAULT_FOG_FAR = 320;
+export const DEFAULT_SKY_COLOR = 0x9ec5e6;
+export const DEFAULT_HEMI_SKY_COLOR = 0xcfe4f7;
+export const DEFAULT_HEMI_GROUND_COLOR = 0x6b5d4d;
+export const DEFAULT_FOG_COLOR = 0x9ec5e6;
+export const DEFAULT_FOG_DENSITY = 0.0026;
 export const MIN_MATERIAL_ROUGHNESS = 0.28;
 export const MAX_MATERIAL_METALNESS = 0.85;
-export const MAX_ENV_MAP_INTENSITY = 0.45;
+export const MAX_ENV_MAP_INTENSITY = 0.35;
 
 export interface LightingEnvironmentOptions {
   scene: THREE.Scene;
@@ -33,8 +32,7 @@ export interface LightingEnvironmentOptions {
   shadowMapSize?: number;
   skyColor?: THREE.ColorRepresentation;
   fogColor?: THREE.ColorRepresentation;
-  fogNear?: number;
-  fogFar?: number;
+  fogDensity?: number;
   pmremGenerator?: THREE.PMREMGenerator;
   roomEnvironment?: RoomEnvironment;
 }
@@ -175,7 +173,7 @@ export class LightingEnvironment {
 
   private readonly keyLightDirection: THREE.Vector3;
   private readonly skyBackgroundColor: THREE.Color;
-  private readonly atmosphericFog: THREE.Fog;
+  private readonly atmosphericFog: THREE.FogExp2;
   private readonly scratchCenter = new THREE.Vector3();
   private readonly scratchSize = new THREE.Vector3();
 
@@ -209,36 +207,51 @@ export class LightingEnvironment {
     this.envRenderTarget = this.pmremGenerator.fromScene(this.roomEnvironment, 0.04);
     this.environmentTexture = this.envRenderTarget?.texture ?? null;
     this.scene.environment = this.environmentTexture;
+    this.scene.environmentIntensity = MAX_ENV_MAP_INTENSITY;
 
     this.skyBackgroundColor = new THREE.Color(options.skyColor ?? DEFAULT_SKY_COLOR);
     this.scene.background = this.skyBackgroundColor;
 
-    const fogNear = sanitizeNonNegative(options.fogNear ?? DEFAULT_FOG_NEAR, DEFAULT_FOG_NEAR);
-    const fogFar = Math.max(
-      fogNear + 20,
-      sanitizeNonNegative(options.fogFar ?? DEFAULT_FOG_FAR, DEFAULT_FOG_FAR),
+    const rawFogDensity = sanitizeNonNegative(
+      options.fogDensity ?? DEFAULT_FOG_DENSITY,
+      DEFAULT_FOG_DENSITY,
     );
-    this.atmosphericFog = new THREE.Fog(
-      options.fogColor ?? DEFAULT_FOG_COLOR,
-      fogNear,
-      fogFar,
-    );
+    const fogColor = new THREE.Color(options.fogColor ?? DEFAULT_FOG_COLOR);
+    if (fogColor.getHex() === 0xffffff) {
+      fogColor.setHex(DEFAULT_FOG_COLOR);
+    }
+    this.atmosphericFog = new THREE.FogExp2(fogColor.getHex(), rawFogDensity);
     this.scene.fog = this.atmosphericFog;
 
-    const keyIntensity = sanitizeNonNegative(
-      options.keyLightIntensity ?? DEFAULT_KEY_LIGHT_INTENSITY,
+    const keyIntensity = clampFinite(
+      sanitizeNonNegative(
+        options.keyLightIntensity ?? DEFAULT_KEY_LIGHT_INTENSITY,
+        DEFAULT_KEY_LIGHT_INTENSITY,
+      ),
+      0,
+      1.6,
       DEFAULT_KEY_LIGHT_INTENSITY,
     );
-    const hemiIntensity = sanitizeNonNegative(
-      options.hemisphereIntensity ?? DEFAULT_HEMISPHERE_INTENSITY,
+    const hemiIntensity = clampFinite(
+      sanitizeNonNegative(
+        options.hemisphereIntensity ?? DEFAULT_HEMISPHERE_INTENSITY,
+        DEFAULT_HEMISPHERE_INTENSITY,
+      ),
+      0,
+      0.65,
       DEFAULT_HEMISPHERE_INTENSITY,
     );
-    const ambientIntensity = sanitizeNonNegative(
-      options.ambientIntensity ?? DEFAULT_AMBIENT_INTENSITY,
+    const ambientIntensity = clampFinite(
+      sanitizeNonNegative(
+        options.ambientIntensity ?? DEFAULT_AMBIENT_INTENSITY,
+        DEFAULT_AMBIENT_INTENSITY,
+      ),
+      0,
+      0.2,
       DEFAULT_AMBIENT_INTENSITY,
     );
 
-    this.keyLight = new THREE.DirectionalLight(0xfffaf0, keyIntensity);
+    this.keyLight = new THREE.DirectionalLight(0xfff7e8, keyIntensity);
     const [kx, ky, kz] = options.keyLightPosition ?? [45, 75, 55];
     this.keyLight.position.set(kx, ky, kz);
     this.keyLightDirection = new THREE.Vector3(kx, ky, kz);
