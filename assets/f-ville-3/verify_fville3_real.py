@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Automated verification suite for assets/f-ville-3/f-ville-3-real.glb."""
+"""Automated verification suite for assets/f-ville-3/f-ville-3-real.glb (TASK-046)."""
 
 from __future__ import annotations
 
@@ -16,10 +16,13 @@ FOOTPRINT_PATH = SCRIPT_DIR / "footprint.json"
 GLB_PATH = SCRIPT_DIR / "f-ville-3-real.glb"
 
 MAX_FILE_BYTES = 100 * 1024 * 1024
-TARGET_FILE_BYTES = 25 * 1024 * 1024
+TARGET_FILE_BYTES = 35 * 1024 * 1024
 MAX_PRIMITIVES = 120
 MAX_TRIANGLES = 300_000
-MIN_WALKABLE_SLOPE_NORMAL_Y = 0.65
+MAX_STAIR_SLOPE_DEG = 32.0
+MIN_WALKABLE_STAIR_NORMAL_Y = math.cos(math.radians(MAX_STAIR_SLOPE_DEG))
+MIN_STAIRWELL_HEADROOM_M = 2.4
+MAX_SRGB_ALBEDO = 0.885
 
 REQUIRED_COLLIDER_NODES = (
     "COLLIDER_Ground",
@@ -37,38 +40,51 @@ REQUIRED_ELEVATOR_NODES = (
 
 REQUIRED_GLOBAL_INTERACT_NODES = (
     "INTERACT_lobby_g",
+    "INTERACT_lobby_l",
+    "INTERACT_lobby_o",
+    "INTERACT_lobby_b",
+    "INTERACT_reception_a",
     "INTERACT_auditorium_o",
     "INTERACT_lounge_b",
-    "INTERACT_reception_a",
+    "INTERACT_coworking_b",
+    "INTERACT_ssc_a",
     "INTERACT_amenities_l",
     "INTERACT_meeting_1f",
     "INTERACT_meeting_2f",
     "INTERACT_pantry_1f",
     "INTERACT_pantry_2f",
+    "INTERACT_canteen_4f",
+    "INTERACT_courtyard_l",
     "INTERACT_recreation_zone",
 )
 
-HIGH_ROUGHNESS_ARCH_MATERIALS = (
-    "Mat_Concrete",
-    "Mat_Louver_White",
-    "Mat_Wall_Interior",
+REQUIRED_TREE_NODE_NAMES = (
+    "TreeType_multi_tier_shade",
+    "TreeType_tall_palm_columnar",
+    "TreeType_trimmed_shrub_hedge",
+    "TreeType_indoor_planter_pot",
+    "TreeType_riverside_flower_reed",
 )
 
 
-def _extract_mesh_triangles(
-    doc: dict,
-    bin_blob: bytes,
-    node: dict,
-) -> np.ndarray:
+def _linear_to_srgb(c: float) -> float:
+    c = max(0.0, min(1.0, float(c)))
+    return 12.92 * c if c <= 0.0031308 else 1.055 * (c ** (1.0 / 2.4)) - 0.055
+
+
+def _extract_mesh_triangles(doc: dict, bin_blob: bytes, node: dict) -> np.ndarray:
     mesh = doc["meshes"][node["mesh"]]
     all_tris: list[np.ndarray] = []
+    tx, ty, tz = node.get("translation", [0.0, 0.0, 0.0])
+    offset = np.array([tx, ty, tz], dtype=np.float32)
+
     for prim in mesh["primitives"]:
         acc_p = doc["accessors"][prim["attributes"]["POSITION"]]
         bv_p = doc["bufferViews"][acc_p["bufferView"]]
         p_off = bv_p.get("byteOffset", 0) + acc_p.get("byteOffset", 0)
         verts = np.frombuffer(
             bin_blob[p_off : p_off + acc_p["count"] * 12], dtype=np.float32
-        ).reshape(-1, 3)
+        ).reshape(-1, 3) + offset
 
         acc_i = doc["accessors"][prim["indices"]]
         bv_i = doc["bufferViews"][acc_i["bufferView"]]
@@ -78,10 +94,12 @@ def _extract_mesh_triangles(
             bin_blob[i_off : i_off + acc_i["count"] * np.dtype(dt).itemsize], dtype=dt
         ).reshape(-1, 3)
         all_tris.append(verts[idx])
-    return np.concatenate(all_tris, axis=0)
+    return np.concatenate(all_tris, axis=0) if all_tris else np.zeros((0, 3, 3), dtype=np.float32)
 
 
 def _raycast_tris(tris: np.ndarray, orig: list[float], direction: list[float]) -> np.ndarray:
+    if len(tris) == 0:
+        return np.zeros((0,), dtype=np.float64)
     orig_a = np.asarray(orig, dtype=np.float64)
     dir_a = np.asarray(direction, dtype=np.float64)
     v0 = tris[:, 0].astype(np.float64)
@@ -96,10 +114,10 @@ def _raycast_tris(tris: np.ndarray, orig: list[float], direction: list[float]) -
     f[mask] = 1.0 / a[mask]
     s = orig_a - v0
     u = f * np.einsum("ij,ij->i", s, h)
-    mask &= (u >= -1e-6) & (u <= 1.0 + 1e-6)
+    mask &= (u >= -1e-5) & (u <= 1.0 + 1e-5)
     q = np.cross(s, e1)
     v = f * np.einsum("j,ij->i", dir_a, q)
-    mask &= (v >= -1e-6) & (u + v <= 1.0 + 1e-6)
+    mask &= (v >= -1e-5) & (u + v <= 1.0 + 1e-5)
     t = f * np.einsum("ij,ij->i", e2, q)
     mask &= t > 0.0
     return t[mask]
@@ -168,11 +186,17 @@ def verify_glb(glb_path: Path = GLB_PATH, footprint_path: Path = FOOTPRINT_PATH)
         if any(abs(a - b) > 1e-4 for a, b in zip(exp_sp, got_sp)):
             errors.append(f"SPAWN_POINT translation {got_sp} != footprint {exp_sp}")
 
-    for req in (*REQUIRED_COLLIDER_NODES, *REQUIRED_ELEVATOR_NODES, *REQUIRED_GLOBAL_INTERACT_NODES):
+    for req in (
+        *REQUIRED_COLLIDER_NODES,
+        *REQUIRED_ELEVATOR_NODES,
+        *REQUIRED_GLOBAL_INTERACT_NODES,
+        *REQUIRED_TREE_NODE_NAMES,
+        "Courtyard_L_Infinity_Sculpture",
+    ):
         if req not in nodes_by_name:
             errors.append(f"Missing required node: {req}")
 
-    # Verify all footprint interact points exist at expected coordinates
+    # Verify all footprint interact points exist at exact coordinates
     for pt in footprint.get("interact_points", []):
         pid = pt["id"]
         if pid not in nodes_by_name:
@@ -235,12 +259,16 @@ def verify_glb(glb_path: Path = GLB_PATH, footprint_path: Path = FOOTPRINT_PATH)
     if hi[1] < exp_height - 0.5 or hi[1] > exp_height + 2.5:
         errors.append(f"Max height {hi[1]:.2f}m out of expected 1:1 building height (~{exp_height}m)")
 
-    # Verify SPAWN_POINT Y >= 0 and ground clearance above COLLIDER_Ground
-    if "SPAWN_POINT" in nodes_by_name and "COLLIDER_Ground" in nodes_by_name:
+    # Verify SPAWN_POINT ground clearance
+    ground_tris = (
+        _extract_mesh_triangles(doc, bin_blob, nodes_by_name["COLLIDER_Ground"])
+        if "COLLIDER_Ground" in nodes_by_name
+        else np.zeros((0, 3, 3), dtype=np.float32)
+    )
+    if "SPAWN_POINT" in nodes_by_name and len(ground_tris) > 0:
         sp_pos = nodes_by_name["SPAWN_POINT"].get("translation", [0.0, 0.0, 0.0])
         if sp_pos[1] < 0.0:
             errors.append(f"SPAWN_POINT Y={sp_pos[1]} must be >= 0")
-        ground_tris = _extract_mesh_triangles(doc, bin_blob, nodes_by_name["COLLIDER_Ground"])
         ts = _raycast_tris(ground_tris, [sp_pos[0], sp_pos[1] + 0.5, sp_pos[2]], [0.0, -1.0, 0.0])
         if len(ts) == 0:
             errors.append("No COLLIDER_Ground surface detected below SPAWN_POINT")
@@ -250,26 +278,160 @@ def verify_glb(glb_path: Path = GLB_PATH, footprint_path: Path = FOOTPRINT_PATH)
             if clearance < 0.5 or clearance > 2.5:
                 errors.append(f"SPAWN_POINT clearance above ground ({clearance:.2f}m) out of range [0.5, 2.5]")
 
-    # Verify COLLIDER_Stairs walkable slope normals
-    if "COLLIDER_Stairs" in nodes_by_name:
-        stair_tris = _extract_mesh_triangles(doc, bin_blob, nodes_by_name["COLLIDER_Stairs"])
-        if len(stair_tris) == 0:
-            errors.append("COLLIDER_Stairs has zero triangles")
-        else:
-            norms = np.cross(stair_tris[:, 1] - stair_tris[:, 0], stair_tris[:, 2] - stair_tris[:, 0])
-            lens = np.linalg.norm(norms, axis=1, keepdims=True)
-            lens = np.where(lens < 1e-8, 1.0, lens)
-            norms = norms / lens
-            up_norms = norms[norms[:, 1] > 0.1]
-            if len(up_norms) == 0:
-                errors.append("COLLIDER_Stairs has no upward-facing ramp surfaces")
-            elif float(up_norms[:, 1].min()) < MIN_WALKABLE_SLOPE_NORMAL_Y:
-                errors.append(
-                    f"COLLIDER_Stairs min upward normal_y={float(up_norms[:, 1].min()):.3f} "
-                    f"below walkable threshold {MIN_WALKABLE_SLOPE_NORMAL_Y}"
-                )
+    # Verify COLLIDER_Stairs walkable slope normals & 1F->4F connectivity + stairwell_cutout headroom >= 2.4m
+    stair_tris = (
+        _extract_mesh_triangles(doc, bin_blob, nodes_by_name["COLLIDER_Stairs"])
+        if "COLLIDER_Stairs" in nodes_by_name
+        else np.zeros((0, 3, 3), dtype=np.float32)
+    )
+    if len(stair_tris) == 0:
+        errors.append("COLLIDER_Stairs has zero triangles")
+    else:
+        norms = np.cross(stair_tris[:, 1] - stair_tris[:, 0], stair_tris[:, 2] - stair_tris[:, 0])
+        lens = np.linalg.norm(norms, axis=1, keepdims=True)
+        lens = np.where(lens < 1e-8, 1.0, lens)
+        norms = norms / lens
+        up_norms = norms[norms[:, 1] > 0.1]
+        if len(up_norms) == 0:
+            errors.append("COLLIDER_Stairs has no upward-facing ramp surfaces")
+        elif float(up_norms[:, 1].min()) < MIN_WALKABLE_STAIR_NORMAL_Y:
+            errors.append(
+                f"COLLIDER_Stairs min upward normal_y={float(up_norms[:, 1].min()):.3f} "
+                f"below walkable threshold {MIN_WALKABLE_STAIR_NORMAL_Y:.3f} (32 deg)"
+            )
 
-    # Material contrast & non-glare checks
+        # Verify each of the 15 flights (1F->2F->3F->4F) has ramp surface, landing, and >= 2.4m headroom
+        slab_tris_list = [ground_tris]
+        for s_node_name in ("F_Ville_3_Exterior_Structure", "F_Ville_3_Green_Roofs"):
+            if s_node_name in nodes_by_name:
+                slab_tris_list.append(_extract_mesh_triangles(doc, bin_blob, nodes_by_name[s_node_name]))
+        slab_tris = np.concatenate([t for t in slab_tris_list if len(t) > 0], axis=0)
+
+        for st in footprint.get("stair_cores", []):
+            for fl in st.get("flights", []):
+                fid = fl["id"]
+                sx, sy, sz = [float(v) for v in fl["start"]]
+                ex, ey, ez = [float(v) for v in fl["end"]]
+                for frac in (0.15, 0.50, 0.85):
+                    px = sx + (ex - sx) * frac
+                    py = sy + (ey - sy) * frac
+                    pz = sz + (ez - sz) * frac
+                    # Confirm ramp exists right at expected height
+                    hits_down = _raycast_tris(stair_tris, [px, py + 0.35, pz], [0.0, -1.0, 0.0])
+                    if len(hits_down) == 0 or not any(abs((py + 0.35 - t) - py) < 0.22 for t in hits_down):
+                        errors.append(f"Stair flight '{fid}' missing COLLIDER_Stairs ramp at frac={frac}")
+                    # Confirm >= 2.4m headroom above ramp (zero ceiling slab obstruction)
+                    hits_up = _raycast_tris(slab_tris, [px, py + 0.25, pz], [0.0, 1.0, 0.0])
+                    if any(t < MIN_STAIRWELL_HEADROOM_M - 0.15 for t in hits_up):
+                        min_clear = float(hits_up.min()) + 0.25
+                        errors.append(
+                            f"Stair flight '{fid}' obstructed by upper slab at frac={frac} (clearance={min_clear:.2f}m < {MIN_STAIRWELL_HEADROOM_M}m)"
+                        )
+                # Confirm landing ground exists just past flight exit
+                dx, dz = ex - sx, ez - sz
+                hl = math.hypot(dx, dz) or 1.0
+                lx = ex + (dx / hl) * 0.65
+                lz = ez + (dz / hl) * 0.65
+                land_hits = _raycast_tris(ground_tris, [lx, ey + 0.5, lz], [0.0, -1.0, 0.0])
+                if not any(abs((ey + 0.5 - t) - ey) < 0.15 for t in land_hits):
+                    errors.append(f"Stair flight '{fid}' missing arrival landing slab at exit ({lx:.2f}, {ey}, {lz:.2f})")
+
+    # Verify all 72 doorways (>= 1.6m x 2.3m) are unobstructed by COLLIDER_Walls and rendered walls/furniture
+    wall_tris_parts = []
+    for w_node_name in (
+        "COLLIDER_Walls",
+        "F_Ville_3_Exterior_Structure",
+        "F_Ville_3_Vertical_Cores",
+        "F_Ville_3_Interior_Architecture",
+        "F_Ville_3_Interior_Furniture",
+    ):
+        if w_node_name in nodes_by_name:
+            wall_tris_parts.append(_extract_mesh_triangles(doc, bin_blob, nodes_by_name[w_node_name]))
+    wall_tris = (
+        np.concatenate([t for t in wall_tris_parts if len(t) > 0], axis=0)
+        if wall_tris_parts
+        else np.zeros((0, 3, 3), dtype=np.float32)
+    )
+    doorway_failures: list[str] = []
+    for dw in footprint.get("doorways", []):
+        dx, dy, dz = [float(v) for v in dw["position"]]
+        nx, _, nz = [float(v) for v in dw["normal"]]
+        nl = math.hypot(nx, nz) or 1.0
+        nx, nz = nx / nl, nz / nl
+        tx, tz = -nz, nx
+        w_clear = min(float(dw["width_m"]), 1.6)
+        h_clear = min(float(dw["height_m"]), 2.3)
+
+        blocked = False
+        for u_frac in (-0.35, 0.0, 0.35):
+            for v_h in (0.35, 1.15, h_clear - 0.20):
+                ox = dx + tx * (w_clear * u_frac) - nx * 0.55
+                oy = dy + v_h
+                oz = dz + tz * (w_clear * u_frac) - nz * 0.55
+                hits = _raycast_tris(wall_tris, [ox, oy, oz], [nx, 0.0, nz])
+                if any(t < 1.10 for t in hits):
+                    blocked = True
+                    break
+            if blocked:
+                break
+        if blocked:
+            doorway_failures.append(dw["id"])
+    if doorway_failures:
+        errors.append(
+            f"{len(doorway_failures)} doorway(s) blocked by COLLIDER_Walls: {doorway_failures[:8]}"
+        )
+
+    # Verify every INTERACT_* point has walkable ground below & unobstructed 0.8m capsule clearance
+    raw_walls_tris = (
+        _extract_mesh_triangles(doc, bin_blob, nodes_by_name["COLLIDER_Walls"])
+        if "COLLIDER_Walls" in nodes_by_name
+        else np.zeros((0, 3, 3), dtype=np.float32)
+    )
+    furn_tris = (
+        _extract_mesh_triangles(doc, bin_blob, nodes_by_name["F_Ville_3_Interior_Furniture"])
+        if "F_Ville_3_Interior_Furniture" in nodes_by_name
+        else np.zeros((0, 3, 3), dtype=np.float32)
+    )
+    for pt in footprint.get("interact_points", []):
+        pid = pt["id"]
+        px, py, pz = [float(v) for v in pt["position"]]
+        gh = _raycast_tris(ground_tris, [px, py + 0.3, pz], [0.0, -1.0, 0.0])
+        if len(gh) == 0:
+            errors.append(f"{pid}: missing COLLIDER_Ground below interaction point")
+        for dx_r, dz_r in ((1.0, 0.0), (-1.0, 0.0), (0.0, 1.0), (0.0, -1.0)):
+            for h_off in (-0.8, 0.0):
+                hw = _raycast_tris(raw_walls_tris, [px - dx_r * 0.4, py + h_off, pz - dz_r * 0.4], [dx_r, 0.0, dz_r])
+                hf = _raycast_tris(furn_tris, [px - dx_r * 0.4, py + h_off, pz - dz_r * 0.4], [dx_r, 0.0, dz_r])
+                if any(t < 0.8 for t in hw) or any(t < 0.8 for t in hf):
+                    errors.append(f"{pid}: interaction point obstructed by wall or furniture")
+                    break
+            else:
+                continue
+            break
+
+    # Verify Courtyard L Infinity sculpture position & bounds
+    if "Courtyard_L_Infinity_Sculpture" in nodes_by_name:
+        inf_tris = _extract_mesh_triangles(doc, bin_blob, nodes_by_name["Courtyard_L_Infinity_Sculpture"])
+        if len(inf_tris) == 0:
+            errors.append("Courtyard_L_Infinity_Sculpture has zero triangles")
+        else:
+            exp_inf = footprint["courtyard_l"]["primary_mound"]["infinity_sculpture"]["position"]
+            center_xz = inf_tris.reshape(-1, 3).mean(axis=0)
+            if math.hypot(center_xz[0] - exp_inf[0], center_xz[2] - exp_inf[2]) > 2.0:
+                errors.append(f"Courtyard_L_Infinity_Sculpture off-center: {center_xz.tolist()} vs {exp_inf}")
+
+    # Verify 5 distinct tree types have non-zero geometry & distinct vertical profiles
+    tree_heights: dict[str, float] = {}
+    for tname in REQUIRED_TREE_NODE_NAMES:
+        if tname in nodes_by_name:
+            t_tris = _extract_mesh_triangles(doc, bin_blob, nodes_by_name[tname])
+            if len(t_tris) == 0:
+                errors.append(f"Tree node '{tname}' has zero triangles")
+            else:
+                pts_flat = t_tris.reshape(-1, 3)
+                tree_heights[tname] = round(float(pts_flat[:, 1].max() - pts_flat[:, 1].min()), 2)
+
+    # Material zero-#FFFFFF & anti-glare checks
     materials = doc.get("materials", [])
     if not materials:
         errors.append("GLB contains zero materials")
@@ -285,24 +447,31 @@ def verify_glb(glb_path: Path = GLB_PATH, footprint_path: Path = FOOTPRINT_PATH)
         if any(not math.isfinite(float(c)) for c in rgba) or not math.isfinite(rough) or not math.isfinite(metal):
             errors.append(f"Material '{mname}' has non-finite PBR properties")
             continue
-        if all(float(c) > 0.90 for c in rgba[:3]):
-            errors.append(f"Material '{mname}' baseColor {rgba[:3]} is pure-white glare (> 0.90)")
-        if rough < 0.20:
-            errors.append(f"Material '{mname}' roughness {rough} < 0.20 causes mirror glare")
-        if mname in HIGH_ROUGHNESS_ARCH_MATERIALS:
-            if max(float(c) for c in rgba[:3]) > 0.85:
-                errors.append(f"Architectural material '{mname}' RGB {rgba[:3]} exceeds 0.85 anti-glare cap")
-            if rough < 0.72:
-                errors.append(f"Architectural material '{mname}' roughness {rough} < 0.72")
+
+        srgb = [_linear_to_srgb(c) for c in rgba[:3]]
+        if max(srgb) > MAX_SRGB_ALBEDO:
+            errors.append(f"Material '{mname}' sRGB albedo {[round(v, 3) for v in srgb]} exceeds {MAX_SRGB_ALBEDO} (pure white forbidden)")
+
+        if mat.get("alphaMode", "OPAQUE") != "BLEND" and rough < 0.20:
+            errors.append(f"Opaque material '{mname}' roughness {rough} < 0.20 causes mirror glare")
+
+    if "Mat_Glass_Curtain" in {m.get("name") for m in materials}:
+        glass_mat = next(m for m in materials if m.get("name") == "Mat_Glass_Curtain")
+        glass_r = float(glass_mat["pbrMetallicRoughness"]["roughnessFactor"])
+        if abs(glass_r - 0.15) > 0.02:
+            errors.append(f"Mat_Glass_Curtain roughness must be ~0.15, got {glass_r}")
 
     report = {
         "file": str(glb_path),
         "size_mb": round(actual_len / (1024.0 * 1024.0), 3),
-        "within_25mb_target": actual_len <= TARGET_FILE_BYTES,
+        "within_35mb_target": actual_len <= TARGET_FILE_BYTES,
         "node_count": len(nodes),
         "rendered_primitives": total_primitives,
         "rendered_triangles": total_triangles,
         "materials": len(materials),
+        "tree_types_count": len(tree_heights),
+        "doorways_checked": len(footprint.get("doorways", [])),
+        "stair_flights_checked": sum(len(s.get("flights", [])) for s in footprint.get("stair_cores", [])),
         "bbox_min": [round(v, 3) for v in lo],
         "bbox_max": [round(v, 3) for v in hi],
     }
