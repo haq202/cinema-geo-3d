@@ -230,17 +230,108 @@ function isSafeRelativeAvatarUrl(url: string): boolean {
   if (typeof url !== "string" || url.length === 0) {
     return false;
   }
-  if (
-    /[\x00-\x1f\x7f]/.test(url) ||
-    url.includes("\\") ||
-    /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(url) ||
-    url.startsWith("//") ||
-    !url.startsWith("/")
-  ) {
+
+  let decoded: string;
+  try {
+    decoded = decodeURIComponent(url);
+  } catch {
     return false;
   }
-  const clean = url.split(/[?#]/, 1)[0] ?? url;
-  return !clean.split("/").some((seg) => seg === "." || seg === "..");
+
+  for (const candidate of [url, decoded]) {
+    if (
+      /[\x00-\x1f\x7f]/.test(candidate) ||
+      candidate.includes("\\") ||
+      /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(candidate) ||
+      candidate.startsWith("//") ||
+      !candidate.startsWith("/")
+    ) {
+      return false;
+    }
+
+    const clean = candidate.split(/[?#]/, 1)[0] ?? candidate;
+    if (clean.split("/").some((seg) => seg === "." || seg === "..")) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
+async function readAvatarResponseBuffer(
+  response: Response,
+  abortController: AbortController,
+  maxBytes: number,
+): Promise<ArrayBuffer> {
+  const { signal } = abortController;
+  const contentLengthHeader = response.headers?.get?.("content-length") ?? null;
+  const parsedLength = contentLengthHeader ? Number.parseInt(contentLengthHeader, 10) : 0;
+  const total = Number.isFinite(parsedLength) && parsedLength > 0 ? parsedLength : 0;
+
+  if (total > maxBytes) {
+    await response.body?.cancel?.().catch(() => undefined);
+    abortController.abort();
+    throw new Error(
+      `Avatar payload (${total} bytes) exceeds maximum allowed size (${maxBytes} bytes)`,
+    );
+  }
+
+  if (response.body && typeof response.body.getReader === "function") {
+    const reader = response.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let loaded = 0;
+
+    try {
+      while (true) {
+        if (signal.aborted) {
+          await reader.cancel().catch(() => undefined);
+          throw new Error("Avatar fetch aborted");
+        }
+
+        const { done, value } = await reader.read();
+        if (signal.aborted) {
+          await reader.cancel().catch(() => undefined);
+          throw new Error("Avatar fetch aborted");
+        }
+        if (done) {
+          break;
+        }
+        if (value) {
+          loaded += value.byteLength;
+          if (loaded > maxBytes) {
+            await reader.cancel().catch(() => undefined);
+            abortController.abort();
+            throw new Error(
+              `Avatar payload (${loaded} bytes) exceeds maximum allowed size (${maxBytes} bytes)`,
+            );
+          }
+          chunks.push(value);
+        }
+      }
+    } finally {
+      reader.releaseLock();
+    }
+
+    const merged = new Uint8Array(loaded);
+    let offset = 0;
+    for (const chunk of chunks) {
+      merged.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+    return merged.buffer;
+  }
+
+  const buffer = await response.arrayBuffer();
+  if (signal.aborted) {
+    throw new Error("Avatar fetch aborted");
+  }
+  if (buffer.byteLength > maxBytes) {
+    abortController.abort();
+    throw new Error(
+      `Avatar payload (${buffer.byteLength} bytes) exceeds maximum allowed size (${maxBytes} bytes)`,
+    );
+  }
+  return buffer;
 }
 
 function getResourceBasePath(url: string): string {
@@ -1289,7 +1380,11 @@ export class PlayerController {
         return;
       }
 
-      const buffer = await response.arrayBuffer();
+      const buffer = await readAvatarResponseBuffer(
+        response,
+        abortController,
+        DEFAULT_MAX_GLB_BYTES,
+      );
       if (abortController.signal.aborted || this.disposed) {
         return;
       }

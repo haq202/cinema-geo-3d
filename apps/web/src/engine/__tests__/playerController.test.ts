@@ -3,6 +3,7 @@ import path from "node:path";
 import * as THREE from "three";
 import { MeshBVH } from "three-mesh-bvh";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { DEFAULT_MAX_GLB_BYTES } from "@/lib/api";
 import {
   CAPSULE_HEIGHT,
   CAPSULE_RADIUS,
@@ -598,6 +599,12 @@ describe("PlayerController", () => {
       "https://evil.example/avatar.glb",
       "//evil.example/avatar.glb",
       "/models/../secret.glb",
+      "/models/%2e%2e/secret.glb",
+      "/models/..%2fsecret.glb",
+      "/%5c/evil.example",
+      "/%2f/evil.example",
+      "/models/%00/avatar.glb",
+      "/models/%E0%A4%A/avatar.glb",
       "javascript:alert(1)",
     ];
 
@@ -616,6 +623,79 @@ describe("PlayerController", () => {
       controller.dispose();
       vi.unstubAllGlobals();
     }
+  });
+
+  it("rejects oversized Content-Length and cancels oversized streaming avatar responses without calling arrayBuffer()", async () => {
+    const oversizedBytes = DEFAULT_MAX_GLB_BYTES + 1;
+    const arrayBufferSpy = vi.fn();
+    const cancelSpy = vi.fn(async () => undefined);
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({
+        ok: true,
+        headers: new Headers({ "content-length": String(oversizedBytes) }),
+        body: { cancel: cancelSpy, getReader: vi.fn() },
+        arrayBuffer: arrayBufferSpy,
+      })),
+    );
+
+    const { controller } = createTestHarness({
+      initialMode: "third-person",
+      avatarUrl: DEFAULT_AVATAR_URL,
+    });
+    await controller.whenAvatarLoaded();
+
+    expect(arrayBufferSpy).not.toHaveBeenCalled();
+    expect(cancelSpy).toHaveBeenCalled();
+    expect(controller.getAvatarRoot().getObjectByName("ProceduralAvatar")).toBeDefined();
+    controller.dispose();
+    vi.unstubAllGlobals();
+
+    const streamCancelSpy = vi.fn(async () => undefined);
+    const releaseLockSpy = vi.fn();
+    let reads = 0;
+    const chunkSize = Math.ceil((DEFAULT_MAX_GLB_BYTES + 1024) / 2);
+    let capturedSignal: AbortSignal | null | undefined;
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init?: RequestInit) => {
+        capturedSignal = init?.signal;
+        return {
+          ok: true,
+          headers: new Headers(),
+          arrayBuffer: arrayBufferSpy,
+          body: {
+            getReader: () => ({
+              read: async () => {
+                reads += 1;
+                if (reads <= 2) {
+                  return { done: false, value: new Uint8Array(chunkSize) };
+                }
+                return { done: true, value: undefined };
+              },
+              cancel: streamCancelSpy,
+              releaseLock: releaseLockSpy,
+            }),
+          },
+        };
+      }),
+    );
+
+    const { controller: streamController } = createTestHarness({
+      initialMode: "third-person",
+      avatarUrl: DEFAULT_AVATAR_URL,
+    });
+    await streamController.whenAvatarLoaded();
+
+    expect(arrayBufferSpy).not.toHaveBeenCalled();
+    expect(streamCancelSpy).toHaveBeenCalled();
+    expect(releaseLockSpy).toHaveBeenCalled();
+    expect(capturedSignal?.aborted).toBe(true);
+    expect(streamController.getAvatarRoot().getObjectByName("ProceduralAvatar")).toBeDefined();
+    streamController.dispose();
+    vi.unstubAllGlobals();
   });
 
   it("contains zero React, Next.js, or Zustand imports in PlayerController.ts", () => {
