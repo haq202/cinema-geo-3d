@@ -1,6 +1,7 @@
 import * as THREE from "three";
 
 export const MAX_RENDERER_PIXEL_RATIO = 2;
+export const DEFAULT_TONE_MAPPING_EXPOSURE = 0.96;
 
 export interface RendererSize {
   width: number;
@@ -123,7 +124,8 @@ export class RendererSetup {
 
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = options.toneMapping ?? THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = options.toneMappingExposure ?? 1.0;
+    this.renderer.toneMappingExposure =
+      options.toneMappingExposure ?? DEFAULT_TONE_MAPPING_EXPOSURE;
 
     if (this.renderer.shadowMap) {
       this.renderer.shadowMap.enabled = options.shadows ?? true;

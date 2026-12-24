@@ -1,9 +1,19 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import type { SceneDto } from "@/lib/types";
-import { useViewerStore } from "@/store/viewerStore";
+import { useViewerStore, type ViewerInteractPoint } from "@/store/viewerStore";
+
+export const PLAYER_RESPAWN_EVENT = "player:respawn";
+export const RESPAWN_TOAST_DURATION_MS = 3000;
+export const ELEVATOR_FLOORS = ["1F", "2F", "3F", "4F"] as const;
+export type ElevatorFloor = (typeof ELEVATOR_FLOORS)[number];
+
+export interface PlayerRespawnNoticeDetail {
+  reason?: "below-min-y" | "out-of-bounds";
+  position?: [number, number, number];
+}
 
 export interface GameHUDProps {
   locationName: string;
@@ -38,6 +48,88 @@ function formatCoord(value: number): string {
   return Number.isFinite(value) ? value.toFixed(2) : "0.00";
 }
 
+export function isElevatorNodeName(nodeName: string): boolean {
+  return /^INTERACT_elevator_/i.test(nodeName.trim());
+}
+
+export function extractElevatorFloor(
+  nodeName: string,
+  label?: string,
+): ElevatorFloor | null {
+  const candidates = [nodeName, label ?? ""];
+  for (const raw of candidates) {
+    const text = raw.trim();
+    if (!text) {
+      continue;
+    }
+    const fSuffixMatch = text.match(/(?:^|[_\-\s])([1-4])\s*f(?:$|[_\-\s])/i);
+    if (fSuffixMatch?.[1]) {
+      return `${fSuffixMatch[1]}F` as ElevatorFloor;
+    }
+    const fPrefixMatch = text.match(
+      /(?:^|[_\-\s])(?:floor|fl|f)[_\-\s]*([1-4])(?:$|[_\-\s])/i,
+    );
+    if (fPrefixMatch?.[1]) {
+      return `${fPrefixMatch[1]}F` as ElevatorFloor;
+    }
+    const trailingDigitMatch = text.match(/(?:^|[_\-\s])([1-4])$/);
+    if (trailingDigitMatch?.[1]) {
+      return `${trailingDigitMatch[1]}F` as ElevatorFloor;
+    }
+  }
+  return null;
+}
+
+function extractElevatorBankKey(nodeName: string): string {
+  return nodeName
+    .trim()
+    .replace(/^INTERACT_elevator_/i, "")
+    .replace(/(?:^|[_\-\s])([1-4])\s*f(?:$|[_\-\s])/gi, " ")
+    .replace(/(?:^|[_\-\s])(?:floor|fl|f)[_\-\s]*([1-4])(?:$|[_\-\s])/gi, " ")
+    .replace(/(?:^|[_\-\s])([1-4])$/gi, " ")
+    .replace(/[_\-\s]+/g, " ")
+    .trim()
+    .toLowerCase();
+}
+
+export interface ElevatorFloorOption {
+  floor: ElevatorFloor;
+  point: ViewerInteractPoint | null;
+  isCurrent: boolean;
+}
+
+export function buildElevatorFloorOptions(
+  activePoint: ViewerInteractPoint,
+  interactPoints: readonly ViewerInteractPoint[],
+): ElevatorFloorOption[] {
+  const currentFloor = extractElevatorFloor(activePoint.nodeName, activePoint.label);
+  const activeBankKey = extractElevatorBankKey(activePoint.nodeName);
+  const elevatorPoints = interactPoints.filter((point) =>
+    isElevatorNodeName(point.nodeName),
+  );
+
+  return ELEVATOR_FLOORS.map((floor) => {
+    const matchingFloor = elevatorPoints.filter(
+      (point) => extractElevatorFloor(point.nodeName, point.label) === floor,
+    );
+    const sameBankMatch =
+      activeBankKey.length > 0
+        ? matchingFloor.find(
+            (point) => extractElevatorBankKey(point.nodeName) === activeBankKey,
+          )
+        : undefined;
+    const targetPoint = sameBankMatch ?? matchingFloor[0] ?? null;
+    const isCurrent =
+      currentFloor === floor || (targetPoint !== null && targetPoint.id === activePoint.id);
+
+    return {
+      floor,
+      point: targetPoint,
+      isCurrent,
+    };
+  });
+}
+
 /**
  * Minimal game-like HUD overlaid on the full-window 3D viewport.
  * Pure React UI component with zero Three.js imports.
@@ -57,6 +149,8 @@ export function GameHUD({
   const closeInteractPanel = useViewerStore((state) => state.closeInteractPanel);
   const requestTeleport = useViewerStore((state) => state.requestTeleport);
 
+  const [respawnNotice, setRespawnNotice] = useState<string | null>(null);
+
   const nearbyPoint =
     nearbyInteractId !== null
       ? (interactPoints.find((point) => point.id === nearbyInteractId) ?? null)
@@ -66,6 +160,46 @@ export function GameHUD({
     activeInteractId !== null
       ? (interactPoints.find((point) => point.id === activeInteractId) ?? null)
       : null;
+
+  const isElevatorPanel =
+    activePoint !== null && isElevatorNodeName(activePoint.nodeName);
+
+  const elevatorFloorOptions = useMemo(() => {
+    if (!activePoint || !isElevatorPanel) {
+      return [];
+    }
+    return buildElevatorFloorOptions(activePoint, interactPoints);
+  }, [activePoint, isElevatorPanel, interactPoints]);
+
+  useEffect(() => {
+    let dismissTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const handleRespawn = (event: Event) => {
+      const detail = (event as CustomEvent<PlayerRespawnNoticeDetail | undefined>).detail;
+      const reason = detail?.reason;
+      const message =
+        reason === "below-min-y"
+          ? "Bạn đã rơi ra khỏi bản đồ — đã đưa về điểm xuất phát"
+          : "Bạn đã ra ngoài khu vực cho phép — đã đưa về điểm xuất phát";
+
+      setRespawnNotice(message);
+      if (dismissTimer !== null) {
+        clearTimeout(dismissTimer);
+      }
+      dismissTimer = setTimeout(() => {
+        setRespawnNotice(null);
+        dismissTimer = null;
+      }, RESPAWN_TOAST_DURATION_MS);
+    };
+
+    window.addEventListener(PLAYER_RESPAWN_EVENT, handleRespawn);
+    return () => {
+      window.removeEventListener(PLAYER_RESPAWN_EVENT, handleRespawn);
+      if (dismissTimer !== null) {
+        clearTimeout(dismissTimer);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -177,6 +311,20 @@ export function GameHUD({
         </div>
       </div>
 
+      {/* Out-of-Bounds Auto-Respawn Toast */}
+      {respawnNotice ? (
+        <div
+          role="status"
+          aria-live="polite"
+          data-testid="game-hud-respawn-notice"
+          className="pointer-events-none fixed left-1/2 top-16 z-30 -translate-x-1/2"
+        >
+          <div className="rounded-lg border border-amber-400/60 bg-cinema-surface/90 px-4 py-2 text-xs font-medium text-amber-200 shadow-lg backdrop-blur-md">
+            {respawnNotice}
+          </div>
+        </div>
+      ) : null}
+
       {/* Center Reticle */}
       <div
         aria-hidden="true"
@@ -208,7 +356,7 @@ export function GameHUD({
         </div>
       ) : null}
 
-      {/* Interaction Info & Fast-Travel Action Panel */}
+      {/* Interaction Info, Elevator Floor Selector, or Fast-Travel Action Panel */}
       {activePoint ? (
         <div
           role="dialog"
@@ -248,35 +396,87 @@ export function GameHUD({
             </button>
           </div>
 
-          <div className="mt-4">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-cinema-muted">
-              Fast Travel ({interactPoints.length})
-            </p>
-            <div className="mt-2 flex max-h-52 flex-col gap-1.5 overflow-y-auto pr-1">
-              {interactPoints.map((point) => {
-                const isCurrent = point.id === activePoint.id;
-                return (
+          {isElevatorPanel ? (
+            <div className="mt-4" data-testid="elevator-floor-selector">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-cinema-muted">
+                Elevator Floor Selector (1F–4F)
+              </p>
+              <div className="mt-2 grid grid-cols-2 gap-2">
+                {elevatorFloorOptions.map(({ floor, point, isCurrent }) => (
                   <button
-                    key={point.id}
+                    key={floor}
                     type="button"
-                    data-testid={`fast-travel-btn-${point.id}`}
-                    onClick={() => requestTeleport(point.position, point.id)}
-                    className={`flex items-center justify-between rounded-lg border px-3 py-2 text-left text-xs transition-colors ${
-                      isCurrent
-                        ? "border-cinema-accent/60 bg-cinema-accent/15 text-cinema-text"
-                        : "border-cinema-border bg-cinema-bg/70 text-cinema-text hover:border-cinema-accent hover:bg-cinema-elevated"
+                    disabled={!point}
+                    aria-current={isCurrent ? "true" : undefined}
+                    data-current={isCurrent ? "true" : "false"}
+                    data-testid={`elevator-floor-btn-${floor}`}
+                    onClick={() => {
+                      if (point) {
+                        requestTeleport(point.position, point.id);
+                      }
+                    }}
+                    className={`flex flex-col items-start rounded-lg border px-3 py-2.5 text-left transition-colors ${
+                      !point
+                        ? "cursor-not-allowed border-cinema-border/40 bg-cinema-bg/40 text-cinema-muted/50"
+                        : isCurrent
+                          ? "border-cinema-accent bg-cinema-accent/20 text-cinema-text ring-1 ring-cinema-accent/60"
+                          : "border-cinema-border bg-cinema-bg/70 text-cinema-text hover:border-cinema-accent hover:bg-cinema-elevated"
                     }`}
                   >
-                    <span className="font-medium">{point.label}</span>
-                    <span className="font-mono text-[10px] text-cinema-muted">
-                      ({formatCoord(point.position[0])}, {formatCoord(point.position[1])},{" "}
-                      {formatCoord(point.position[2])})
+                    <div className="flex w-full items-center justify-between gap-2">
+                      <span className="font-mono text-sm font-bold text-cinema-accent">
+                        {floor}
+                      </span>
+                      {isCurrent ? (
+                        <span className="rounded bg-cinema-accent/25 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-cinema-accent">
+                          Current
+                        </span>
+                      ) : null}
+                    </div>
+                    <span className="mt-1 truncate text-xs font-medium">
+                      {point ? point.label : "Unavailable"}
                     </span>
+                    {point ? (
+                      <span className="mt-0.5 font-mono text-[10px] text-cinema-muted">
+                        ({formatCoord(point.position[0])}, {formatCoord(point.position[1])},{" "}
+                        {formatCoord(point.position[2])})
+                      </span>
+                    ) : null}
                   </button>
-                );
-              })}
+                ))}
+              </div>
             </div>
-          </div>
+          ) : (
+            <div className="mt-4">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-cinema-muted">
+                Fast Travel ({interactPoints.length})
+              </p>
+              <div className="mt-2 flex max-h-52 flex-col gap-1.5 overflow-y-auto pr-1">
+                {interactPoints.map((point) => {
+                  const isCurrent = point.id === activePoint.id;
+                  return (
+                    <button
+                      key={point.id}
+                      type="button"
+                      data-testid={`fast-travel-btn-${point.id}`}
+                      onClick={() => requestTeleport(point.position, point.id)}
+                      className={`flex items-center justify-between rounded-lg border px-3 py-2 text-left text-xs transition-colors ${
+                        isCurrent
+                          ? "border-cinema-accent/60 bg-cinema-accent/15 text-cinema-text"
+                          : "border-cinema-border bg-cinema-bg/70 text-cinema-text hover:border-cinema-accent hover:bg-cinema-elevated"
+                      }`}
+                    >
+                      <span className="font-medium">{point.label}</span>
+                      <span className="font-mono text-[10px] text-cinema-muted">
+                        ({formatCoord(point.position[0])}, {formatCoord(point.position[1])},{" "}
+                        {formatCoord(point.position[2])})
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
       ) : null}
 

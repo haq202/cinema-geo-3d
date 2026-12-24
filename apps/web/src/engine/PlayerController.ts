@@ -23,6 +23,11 @@ export const THIRD_PERSON_WALL_OFFSET = 0.25;
 export const MAX_PLAYER_DELTA_SEC = 0.1;
 export const DEFAULT_AVATAR_URL = "/models/pochacco-avatar.glb";
 export const AVATAR_CROSSFADE_SEC = 0.18;
+export const DEFAULT_MIN_RESPAWN_Y = -5;
+export const DEFAULT_WORLD_BOUNDS_MARGIN = 6;
+export const MAX_STEP_UP_HEIGHT = 0.3;
+export const MIN_WALKABLE_SLOPE_NORMAL_Y = 0.65;
+export const PLAYER_RESPAWN_EVENT = "player:respawn";
 
 const MAX_SUBSTEP_SEC = 1 / 60;
 const MAX_SUBSTEPS = 12;
@@ -33,6 +38,19 @@ const EPSILON = 1e-6;
 
 export type CameraMode = "first-person" | "third-person";
 export type AvatarAnimState = "idle" | "walk" | "run";
+export type RespawnReason = "below-min-y" | "out-of-bounds";
+
+export interface PlayerRespawnEventDetail {
+  reason: RespawnReason;
+  position: [number, number, number];
+}
+
+export interface WorldBoundsXZ {
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+}
 
 export interface AvatarAssetInput {
   scene: THREE.Object3D;
@@ -51,11 +69,13 @@ export interface PlayerControllerOptions {
   mouseSensitivity?: number;
   interactDistance?: number;
   thirdPersonDistance?: number;
+  minY?: number;
   avatarAsset?: AvatarAssetInput | null;
   avatarUrl?: string | null;
   onPointerLockChange?: (locked: boolean) => void;
   onCameraModeChange?: (mode: CameraMode) => void;
   onNearbyInteractChange?: (interactId: string | null) => void;
+  onRespawn?: (detail: PlayerRespawnEventDetail) => void;
 }
 
 interface BuiltColliderBvh {
@@ -550,15 +570,18 @@ export class PlayerController {
   private readonly mouseSensitivity: number;
   private readonly interactDistance: number;
   private readonly thirdPersonDistance: number;
+  private readonly minY: number;
 
   private onPointerLockChangeCallback?: (locked: boolean) => void;
   private onCameraModeChangeCallback?: (mode: CameraMode) => void;
   private onNearbyInteractChangeCallback?: (interactId: string | null) => void;
+  private onRespawnCallback?: (detail: PlayerRespawnEventDetail) => void;
 
   private colliderGeometry: THREE.BufferGeometry | null = null;
   private boundsTree: MeshBVH | null = null;
   private interactPoints: ParsedInteractPoint[] = [];
   private lastNearbyInteractId: string | null = null;
+  private worldBoundsXZ: WorldBoundsXZ | null = null;
 
   private cameraMode: CameraMode;
   private pointerLocked = false;
@@ -569,6 +592,8 @@ export class PlayerController {
   private pitch = 0;
   private readonly feetPosition = new THREE.Vector3(0, 0, 0);
   private readonly velocity = new THREE.Vector3(0, 0, 0);
+  private readonly spawnPosition = new THREE.Vector3(0, 0, 0);
+  private spawnYaw = 0;
 
   private readonly pressedKeys = new Set<string>();
   private jumpQueued = false;
@@ -706,10 +731,15 @@ export class PlayerController {
     this.mouseSensitivity = options.mouseSensitivity ?? DEFAULT_MOUSE_SENSITIVITY;
     this.interactDistance = options.interactDistance ?? INTERACT_DISTANCE_M;
     this.thirdPersonDistance = options.thirdPersonDistance ?? THIRD_PERSON_CAMERA_DISTANCE;
+    this.minY =
+      options.minY !== undefined && Number.isFinite(options.minY)
+        ? options.minY
+        : DEFAULT_MIN_RESPAWN_Y;
 
     this.onPointerLockChangeCallback = options.onPointerLockChange;
     this.onCameraModeChangeCallback = options.onCameraModeChange;
     this.onNearbyInteractChangeCallback = options.onNearbyInteractChange;
+    this.onRespawnCallback = options.onRespawn;
 
     this.cameraMode = options.initialMode ?? "first-person";
     this.avatarRoot = new THREE.Group();
@@ -930,11 +960,55 @@ export class PlayerController {
     this.updateNearbyInteract();
   }
 
+  setWorldBounds(
+    box: THREE.Box3 | null | undefined,
+    margin: number = DEFAULT_WORLD_BOUNDS_MARGIN,
+  ): void {
+    if (this.disposed) {
+      return;
+    }
+    if (
+      !box ||
+      box.isEmpty() ||
+      !Number.isFinite(box.min.x) ||
+      !Number.isFinite(box.max.x) ||
+      !Number.isFinite(box.min.z) ||
+      !Number.isFinite(box.max.z)
+    ) {
+      this.worldBoundsXZ = null;
+      return;
+    }
+    const safeMargin = Number.isFinite(margin) && margin >= 0 ? margin : 0;
+    this.worldBoundsXZ = {
+      minX: box.min.x - safeMargin,
+      maxX: box.max.x + safeMargin,
+      minZ: box.min.z - safeMargin,
+      maxZ: box.max.z + safeMargin,
+    };
+  }
+
+  clearWorldBounds(): void {
+    this.worldBoundsXZ = null;
+  }
+
+  getWorldBounds(): WorldBoundsXZ | null {
+    return this.worldBoundsXZ ? { ...this.worldBoundsXZ } : null;
+  }
+
+  getSpawnPoint(): { position: THREE.Vector3; yaw: number } {
+    return {
+      position: this.spawnPosition.clone(),
+      yaw: this.spawnYaw,
+    };
+  }
+
   spawnAt(position: THREE.Vector3 | readonly [number, number, number], yaw = 0): void {
     if (this.disposed) {
       return;
     }
     this.placeAt(position, yaw);
+    this.spawnPosition.copy(this.feetPosition);
+    this.spawnYaw = this.yaw;
   }
 
   teleportTo(position: THREE.Vector3 | readonly [number, number, number], yaw?: number): void {
@@ -956,6 +1030,7 @@ export class PlayerController {
       this.stepSimulation(clampedDelta);
     }
 
+    this.checkAndHandleOutOfBounds();
     this.updateAvatarAnimation(clampedDelta);
     this.syncCameraAndAvatar();
     this.updateNearbyInteract();
@@ -998,10 +1073,51 @@ export class PlayerController {
     disposeObject3D(this.avatarRoot);
 
     this.interactPoints = [];
+    this.worldBoundsXZ = null;
     this.lastNearbyInteractId = null;
     this.onPointerLockChangeCallback = undefined;
     this.onCameraModeChangeCallback = undefined;
     this.onNearbyInteractChangeCallback = undefined;
+    this.onRespawnCallback = undefined;
+  }
+
+  private checkAndHandleOutOfBounds(): void {
+    let reason: RespawnReason | null = null;
+    if (this.feetPosition.y < this.minY) {
+      reason = "below-min-y";
+    } else if (
+      this.worldBoundsXZ !== null &&
+      (this.feetPosition.x < this.worldBoundsXZ.minX ||
+        this.feetPosition.x > this.worldBoundsXZ.maxX ||
+        this.feetPosition.z < this.worldBoundsXZ.minZ ||
+        this.feetPosition.z > this.worldBoundsXZ.maxZ)
+    ) {
+      reason = "out-of-bounds";
+    }
+
+    if (!reason) {
+      return;
+    }
+
+    this.placeAt(this.spawnPosition, this.spawnYaw);
+    this.velocity.set(0, 0, 0);
+    this.actualHorizontalSpeed = 0;
+
+    const detail: PlayerRespawnEventDetail = {
+      reason,
+      position: [this.feetPosition.x, this.feetPosition.y, this.feetPosition.z],
+    };
+
+    this.onRespawnCallback?.(detail);
+    if (
+      typeof window !== "undefined" &&
+      typeof window.dispatchEvent === "function" &&
+      typeof CustomEvent === "function"
+    ) {
+      window.dispatchEvent(
+        new CustomEvent<PlayerRespawnEventDetail>(PLAYER_RESPAWN_EVENT, { detail }),
+      );
+    }
   }
 
   private placeAt(
@@ -1153,6 +1269,13 @@ export class PlayerController {
       }
       this.jumpQueued = false;
 
+      const preMoveX = this.feetPosition.x;
+      const preMoveY = this.feetPosition.y;
+      const preMoveZ = this.feetPosition.z;
+      const desiredDx = this.isMovingHorizontally ? this.scratchMoveDir.x * speed * stepDt : 0;
+      const desiredDz = this.isMovingHorizontally ? this.scratchMoveDir.z * speed * stepDt : 0;
+      const desiredDist = Math.hypot(desiredDx, desiredDz);
+
       if (this.boundsTree) {
         this.velocity.y -= this.gravity * stepDt;
       } else {
@@ -1160,8 +1283,8 @@ export class PlayerController {
       }
 
       if (this.isMovingHorizontally) {
-        this.feetPosition.x += this.scratchMoveDir.x * speed * stepDt;
-        this.feetPosition.z += this.scratchMoveDir.z * speed * stepDt;
+        this.feetPosition.x += desiredDx;
+        this.feetPosition.z += desiredDz;
       }
       this.feetPosition.y += this.velocity.y * stepDt;
 
@@ -1169,12 +1292,43 @@ export class PlayerController {
         continue;
       }
 
-      let hitGround = this.resolveCapsuleCollisions(jumpedThisStep);
+      let hitGround = this.resolveCapsuleCollisions(jumpedThisStep, wasGrounded);
 
       if (!hitGround && wasGrounded && !jumpedThisStep && this.velocity.y <= 0) {
         if (this.stickToGround(GROUND_STICK_DISTANCE)) {
           hitGround = true;
           this.velocity.y = 0;
+        }
+      }
+
+      if (
+        wasGrounded &&
+        !jumpedThisStep &&
+        this.isMovingHorizontally &&
+        desiredDist > EPSILON
+      ) {
+        const actualDist = Math.hypot(
+          this.feetPosition.x - preMoveX,
+          this.feetPosition.z - preMoveZ,
+        );
+        if (actualDist < desiredDist * 0.85) {
+          const steppedUp = this.tryStepUp(
+            preMoveX,
+            preMoveY,
+            preMoveZ,
+            desiredDx,
+            desiredDz,
+            actualDist,
+            this.feetPosition.x,
+            this.feetPosition.y,
+            this.feetPosition.z,
+            this.velocity.y,
+            hitGround,
+          );
+          if (steppedUp) {
+            hitGround = true;
+            this.velocity.y = 0;
+          }
         }
       }
 
@@ -1188,7 +1342,105 @@ export class PlayerController {
     this.actualHorizontalSpeed = deltaSec > EPSILON ? movedHorizontal / deltaSec : 0;
   }
 
-  private resolveCapsuleCollisions(ignoreGroundClamp: boolean): boolean {
+  private hasStepUpHeadroom(x: number, y: number, z: number, stepHeight: number): boolean {
+    if (!this.boundsTree) {
+      return false;
+    }
+    const r = this.capsuleRadius;
+    const h = this.capsuleHeight;
+    this.scratchRay.origin.set(x, y + h - r, z);
+    this.scratchRay.direction.set(0, 1, 0);
+    const hit = this.boundsTree.raycastFirst(
+      this.scratchRay,
+      THREE.DoubleSide,
+      0.02,
+      r + stepHeight + 0.05,
+    );
+    return hit === null;
+  }
+
+  private tryStepUp(
+    preMoveX: number,
+    preMoveY: number,
+    preMoveZ: number,
+    desiredDx: number,
+    desiredDz: number,
+    normalActualDist: number,
+    normalX: number,
+    normalY: number,
+    normalZ: number,
+    normalVy: number,
+    normalHitGround: boolean,
+  ): boolean {
+    if (!this.boundsTree || !this.hasStepUpHeadroom(preMoveX, preMoveY, preMoveZ, MAX_STEP_UP_HEIGHT)) {
+      return false;
+    }
+
+    const restoreNormal = (): false => {
+      this.feetPosition.set(normalX, normalY, normalZ);
+      this.velocity.y = normalVy;
+      this.grounded = normalHitGround;
+      return false;
+    };
+
+    this.feetPosition.set(
+      preMoveX + desiredDx,
+      preMoveY + MAX_STEP_UP_HEIGHT,
+      preMoveZ + desiredDz,
+    );
+    this.resolveCapsuleCollisions(true, false);
+
+    const candidateDist = Math.hypot(
+      this.feetPosition.x - preMoveX,
+      this.feetPosition.z - preMoveZ,
+    );
+    if (candidateDist <= normalActualDist + 1e-4) {
+      return restoreNormal();
+    }
+
+    this.scratchRay.origin.set(
+      this.feetPosition.x,
+      this.feetPosition.y + 0.1,
+      this.feetPosition.z,
+    );
+    this.scratchRay.direction.set(0, -1, 0);
+    const floorHit = this.boundsTree.raycastFirst(
+      this.scratchRay,
+      THREE.DoubleSide,
+      0.02,
+      MAX_STEP_UP_HEIGHT + 0.18,
+    );
+    if (!floorHit || !floorHit.face || Math.abs(floorHit.face.normal.y) < MIN_GROUND_NORMAL_Y) {
+      return restoreNormal();
+    }
+
+    const stepGroundY = this.scratchRay.origin.y - floorHit.distance;
+    const stepDeltaY = stepGroundY - preMoveY;
+    if (stepDeltaY <= 0.005 || stepDeltaY > MAX_STEP_UP_HEIGHT + 0.02) {
+      return restoreNormal();
+    }
+
+    this.feetPosition.y = stepGroundY;
+    this.resolveCapsuleCollisions(false, false);
+
+    const finalDist = Math.hypot(
+      this.feetPosition.x - preMoveX,
+      this.feetPosition.z - preMoveZ,
+    );
+    if (
+      finalDist <= normalActualDist + 1e-4 ||
+      this.feetPosition.y - preMoveY > MAX_STEP_UP_HEIGHT + 0.04
+    ) {
+      return restoreNormal();
+    }
+
+    return true;
+  }
+
+  private resolveCapsuleCollisions(
+    ignoreGroundClamp: boolean,
+    allowSlopeVerticalLift: boolean = false,
+  ): boolean {
     if (!this.boundsTree) {
       return false;
     }
@@ -1263,9 +1515,23 @@ export class PlayerController {
             }
           }
 
-          const pushX = this.scratchPushDelta.x * depth;
-          const pushY = this.scratchPushDelta.y * depth;
-          const pushZ = this.scratchPushDelta.z * depth;
+          let pushX = this.scratchPushDelta.x * depth;
+          let pushY = this.scratchPushDelta.y * depth;
+          let pushZ = this.scratchPushDelta.z * depth;
+
+          // Lift cleanly along Y on walkable slopes so ramps don't push the player backward
+          if (
+            allowSlopeVerticalLift &&
+            !ignoreGroundClamp &&
+            this.scratchPushDelta.y >= MIN_WALKABLE_SLOPE_NORMAL_Y
+          ) {
+            const verticalLift = depth / this.scratchPushDelta.y;
+            if (verticalLift <= MAX_STEP_UP_HEIGHT) {
+              pushX = 0;
+              pushY = verticalLift;
+              pushZ = 0;
+            }
+          }
 
           this.feetPosition.x += pushX;
           this.feetPosition.y += pushY;
