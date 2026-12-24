@@ -1453,8 +1453,11 @@ def build_doorway_portals(
     bucket: MaterialBucket,
     col_walls: list[trimesh.Trimesh],
 ) -> None:
-    """Builds dark anodized door frames + 75-90 deg open door leaves for all 72 doorways."""
+    """Builds dark anodized door frames + 75-90 deg open door leaves for non-restroom doorways."""
     for dw in footprint["doorways"]:
+        # Restroom enclosures & their open doorways are built by _build_restrooms() clear of stairwells
+        if dw.get("type") == "restroom":
+            continue
         dx, dy, dz = float(dw["position"][0]), float(dw["position"][1]), float(dw["position"][2])
         nx, _, nz = float(dw["normal"][0]), float(dw["normal"][1]), float(dw["normal"][2])
         nl = math.hypot(nx, nz) or 1.0
@@ -1549,23 +1552,19 @@ def build_exterior_architecture(
         if c.get("floor") == "4F"
     ]
 
-    # Floor & Ceiling Slabs (all punched with stairwell cutouts)
+    # Floor & Ceiling Slabs (all punched with stairwell cutouts; continuous outer_2f/outer_3f avoid concave cutout overlap)
     slab_2f = extrude_tris_to_slab(outer_2f, [cy_2f], cutouts_2f, y1_top - SLAB_THICKNESS_M, y1_top)
-    slab_3f = extrude_tris_to_slab(outer_3f, [], cutouts_3f, y2_top - SLAB_THICKNESS_M, y2_top)
-    # 2F ceiling over NE setback where 3F steps back (punched with 3F cutouts)
-    slab_2f_setback = extrude_tris_to_slab(
-        outer_2f, [cy_2f], [*cutouts_3f, *rooftop_3f_cutouts, outer_3f], y2_top - SLAB_THICKNESS_M, y2_top
+    slab_3f = extrude_tris_to_slab(
+        outer_2f, [cy_2f], [*cutouts_3f, *rooftop_3f_cutouts], y2_top - SLAB_THICKNESS_M, y2_top
     )
-    slab_4f = extrude_tris_to_slab(outer_4f, [], cutouts_4f, y3_top - SLAB_THICKNESS_M, y3_top)
-    # 3F ceiling where 4F steps back (punched with 4F cutouts)
-    slab_3f_setback = extrude_tris_to_slab(
-        outer_3f, [], [*cutouts_4f, *rooftop_4f_cutouts, outer_4f], y3_top - SLAB_THICKNESS_M, y3_top
+    slab_4f = extrude_tris_to_slab(
+        outer_3f, [], [*cutouts_4f, *rooftop_4f_cutouts], y3_top - SLAB_THICKNESS_M, y3_top
     )
     slab_4f_roof = extrude_tris_to_slab(outer_4f, [], [], y4_top - SLAB_THICKNESS_M, y4_top)
 
-    for s in (slab_2f, slab_3f, slab_2f_setback, slab_4f, slab_3f_setback, slab_4f_roof):
+    for s in (slab_2f, slab_3f, slab_4f, slab_4f_roof):
         ext_bucket.add("Mat_Concrete", s)
-    for walkable in (slab_2f, slab_3f, slab_2f_setback, slab_4f, slab_3f_setback):
+    for walkable in (slab_2f, slab_3f, slab_4f):
         col_ground.append(walkable)
 
     # 1F->2F perimeter roof setback where 2F steps inward from 1F
@@ -1589,12 +1588,19 @@ def build_exterior_architecture(
         ty = float(t["elevation_m"])
         t_cuts = [*cutouts_3f, *rooftop_3f_cutouts] if t["floor"] == "3F" else all_4f_cutouts
 
-        # Cantilevered terrace structural deck + green turf pad
-        deck = extrude_tris_to_slab(tpoly, [], t_cuts, ty - SLAB_THICKNESS_M, ty)
-        turf = extrude_tris_to_slab(offset_polygon_ccw(ensure_ccw(tpoly), 0.35), [], t_cuts, ty, ty + 0.05)
-        roof_bucket.add("Mat_Concrete", deck)
+        # Only emit a structural concrete deck where the terrace extends outside slab_3f (outer_2f) / slab_4f (outer_3f)
+        covered_by_main_slab = (
+            all(point_in_poly_xz(p, outer_2f) and not point_in_poly_xz(p, cy_2f) for p in tpoly)
+            if t["floor"] == "3F"
+            else all(point_in_poly_xz(p, outer_3f) for p in tpoly)
+        )
+        if not covered_by_main_slab:
+            deck = extrude_tris_to_slab(tpoly, [], t_cuts, ty - SLAB_THICKNESS_M, ty)
+            roof_bucket.add("Mat_Concrete", deck)
+            col_ground.append(deck)
+
+        turf = extrude_tris_to_slab(offset_polygon_ccw(ensure_ccw(tpoly), 0.35), [], t_cuts, ty + 0.002, ty + 0.052)
         roof_bucket.add("Mat_GreenRoof", turf)
-        col_ground.append(deck)
 
         # Stone walkway & seating bench on terrace
         xs = [p[0] for p in tpoly]
@@ -2381,76 +2387,89 @@ def _build_restrooms(
             nx, nz = -nx, -nz
         yaw = math.atan2(-tz, tx)
 
-        # Place WC NAM on -tx side (dt in [-5.4, -1.7]) and WC NỮ on +tx side (dt in [+1.7, +5.4]),
-        # radially inward at dn in [1.9, 5.2], completely clear of stairwell (dn in [-1.6, 1.6]) & elevator lobby (dt in [-1.5, 1.5])
-        fl_openings = openings_by_floor[fl]
-        for is_male, t_center in ((True, -3.55), (False, 3.55)):
-            rcx = mx + tx * t_center + nx * 3.55
-            rcz = mz + tz * t_center + nz * 3.55
-            w_wc, d_wc = 3.5, 3.1
+        # Place WC NAM & WC NỮ with front walls at |dn| = 3.25m, leaving a 1.69m walkable corridor
+        # between the stairwell guardrail (|dn| = 1.56m) and every WC entrance on 1F & 2F.
+        if core_key == "core_4_s":
+            wc_specs = (
+                (True, -3.375, -1.0, 2.85, 2.20),
+                (False, 3.55, 1.0, 3.20, 2.20),
+            )
+        elif core_key == "core_2_w":
+            wc_specs = (
+                (True, -3.55, 1.0, 3.20, 2.20),
+                (False, 3.25, 1.0, 2.60, 1.95),
+            )
+        else:
+            wc_specs = (
+                (True, -3.55, 1.0, 3.20, 2.20),
+                (False, 3.55, 1.0, 3.20, 2.20),
+            )
+
+        for is_male, t_center, n_dir, w_wc, d_wc in wc_specs:
+            nx_in, nz_in = n_dir * nx, n_dir * nz
+            n_center = 3.25 + d_wc * 0.5
+            rcx = mx + tx * t_center + nx_in * n_center
+            rcz = mz + tz * t_center + nz_in * n_center
             hw, hd = w_wc * 0.5, d_wc * 0.5
 
             # Tiled WC floor finish
             nocol_bucket.add("Mat_WC_Tile", make_oriented_box(rcx, rcz, cy + 0.005, cy + 0.025, w_wc, d_wc, yaw))
 
-            p_fl = (rcx - nx * hd - tx * hw, rcz - nz * hd - tz * hw)
-            p_fr = (rcx - nx * hd + tx * hw, rcz - nz * hd + tz * hw)
-            p_bl = (rcx + nx * hd - tx * hw, rcz + nz * hd - tz * hw)
-            p_br = (rcx + nx * hd + tx * hw, rcz + nz * hd + tz * hw)
+            p_fl = (rcx - nx_in * hd - tx * hw, rcz - nz_in * hd - tz * hw)
+            p_fr = (rcx - nx_in * hd + tx * hw, rcz - nz_in * hd + tz * hw)
+            p_bl = (rcx + nx_in * hd - tx * hw, rcz + nz_in * hd - tz * hw)
+            p_br = (rcx + nx_in * hd + tx * hw, rcz + nz_in * hd + tz * hw)
 
-            # Front wall (facing stairwell/corridor at dn = 2.0) has a 1.6m x 2.3m open doorway + WC signage
-            door_x = rcx - nx * hd
-            door_z = rcz - nz * hd
-            # Leave doorway gap around (door_x, door_z)
+            # Front wall (at |dn| = 3.25m, 1.69m from guardrail) has a 1.6m x 2.3m open doorway + WC signage
+            door_x = rcx - nx_in * hd
+            door_z = rcz - nz_in * hd
             for sgn in (-1.0, 1.0):
                 wing_p0 = (door_x + tx * (0.85 * sgn), door_z + tz * (0.85 * sgn))
                 wing_p1 = (door_x + tx * (hw * sgn), door_z + tz * (hw * sgn))
-                _add_partition_wall(wing_p0, wing_p1, cy, cy + 3.2, 0.14, "Mat_WC_Tile", fl_openings, arch_bucket, col_walls)
-            # Lintel & WC signage plaque above doorway
-            _add_partition_wall(p_fl, p_fr, cy + 2.35, cy + 3.2, 0.14, "Mat_WC_Tile", fl_openings, arch_bucket, col_walls)
+                _add_partition_wall(wing_p0, wing_p1, cy, cy + 3.2, 0.14, "Mat_WC_Tile", (), arch_bucket, col_walls)
+            _add_partition_wall(p_fl, p_fr, cy + 2.35, cy + 3.2, 0.14, "Mat_WC_Tile", (), arch_bucket, col_walls)
             sign_mat = "Mat_WC_Sign_Male" if is_male else "Mat_WC_Sign_Female"
             arch_bucket.add(
                 sign_mat,
-                make_oriented_box(door_x - nx * 0.10, door_z - nz * 0.10, cy + 2.45, cy + 2.82, 1.10, 0.06, yaw),
+                make_oriented_box(door_x - nx_in * 0.10, door_z - nz_in * 0.10, cy + 2.45, cy + 2.82, 1.10, 0.06, yaw),
             )
-            # Open 85 deg WC door leaf
-            hx_d = door_x - tx * 0.80
-            hz_d = door_z - tz * 0.80
+            # Open 85 deg WC door leaf swung inward (+n_in) clear of doorway & corridor
+            hx_d = door_x - tx * 0.78
+            hz_d = door_z - tz * 0.78
             arch_bucket.add(
                 "Mat_Wood_Warm",
-                make_oriented_box(hx_d + nx * 0.72, hz_d + nz * 0.72, cy + 0.02, cy + 2.28, 0.05, 1.44, yaw + 0.08),
+                make_oriented_box(hx_d + nx_in * 0.68, hz_d + nz_in * 0.68, cy + 0.02, cy + 2.28, 0.05, 1.36, yaw + 0.08 * n_dir),
             )
 
             # Back & side walls
-            _add_partition_wall(p_bl, p_br, cy, cy + 3.2, 0.14, "Mat_WC_Tile", fl_openings, arch_bucket, col_walls)
-            _add_partition_wall(p_fl, p_bl, cy, cy + 3.2, 0.14, "Mat_WC_Tile", fl_openings, arch_bucket, col_walls)
-            _add_partition_wall(p_fr, p_br, cy, cy + 3.2, 0.14, "Mat_WC_Tile", fl_openings, arch_bucket, col_walls)
+            _add_partition_wall(p_bl, p_br, cy, cy + 3.2, 0.14, "Mat_WC_Tile", (), arch_bucket, col_walls)
+            _add_partition_wall(p_fl, p_bl, cy, cy + 3.2, 0.14, "Mat_WC_Tile", (), arch_bucket, col_walls)
+            _add_partition_wall(p_fr, p_br, cy, cy + 3.2, 0.14, "Mat_WC_Tile", (), arch_bucket, col_walls)
 
-            # Stone vanity counter + mirror + 2 faucets on inner side wall
-            vx = rcx - tx * (hw - 0.36) + nx * 0.25
-            vz = rcz - tz * (hw - 0.36) + nz * 0.25
-            furn_bucket.add("Mat_Marble_Stone", make_oriented_box(vx, vz, cy + 0.76, cy + 0.86, 0.56, 1.65, yaw))
-            furn_bucket.add("Mat_Screen_Display", make_oriented_box(vx - tx * 0.22, vz - tz * 0.22, cy + 1.05, cy + 1.95, 0.04, 1.50, yaw))
-            for fs in (-0.42, 0.42):
-                furn_bucket.add("Mat_Champagne_Metal", make_cylinder_y(vx + nx * fs, vz + nz * fs, cy + 0.86, cy + 1.02, 0.03, segments=6))
+            # Stone vanity counter + mirror + 2 faucets on -tx side wall (clear of [-0.80, +0.80] doorway)
+            vx = rcx - tx * (hw - 0.24) + nx_in * 0.10
+            vz = rcz - tz * (hw - 0.24) + nz_in * 0.10
+            van_len = min(1.30, d_wc - 0.50)
+            furn_bucket.add("Mat_Marble_Stone", make_oriented_box(vx, vz, cy + 0.76, cy + 0.86, 0.44, van_len, yaw))
+            furn_bucket.add("Mat_Screen_Display", make_oriented_box(vx - tx * 0.18, vz - tz * 0.18, cy + 1.05, cy + 1.95, 0.04, van_len - 0.15, yaw))
+            for fs in (-0.34, 0.34):
+                furn_bucket.add("Mat_Champagne_Metal", make_cylinder_y(vx + nx_in * fs, vz + nz_in * fs, cy + 0.86, cy + 1.02, 0.03, segments=6))
 
-            # 2 partitioned toilet stalls with ajar doors & 3D toilets along back wall
-            for si, st_off in enumerate((-0.4, 0.7)):
-                sx_st = rcx + tx * st_off + nx * (hd - 0.68)
-                sz_st = rcz + tz * st_off + nz * (hd - 0.68)
-                arch_bucket.add("Mat_OffWhite_Gypsum", make_oriented_box(sx_st - tx * 0.52, sz_st - tz * 0.52, cy + 0.12, cy + 2.05, 0.05, 1.10, yaw))
-                # Ajar stall door
-                arch_bucket.add("Mat_Wood_Warm", make_oriented_box(sx_st - nx * 0.55 - tx * 0.15, sz_st - nz * 0.55 - tz * 0.15, cy + 0.12, cy + 1.95, 0.58, 0.04, yaw + 0.75))
-                # 3D Toilet (tank + bowl)
-                furn_bucket.add("Mat_OffWhite_Gypsum", make_oriented_box(sx_st + nx * 0.30, sz_st + nz * 0.30, cy + 0.36, cy + 0.80, 0.38, 0.20, yaw))
-                furn_bucket.add("Mat_OffWhite_Gypsum", make_cylinder_y(sx_st + nx * 0.04, sz_st + nz * 0.04, cy, cy + 0.42, 0.20, segments=10))
+            # 2 partitioned toilet stalls with ajar doors & 3D toilets along back wall (+n_in)
+            for st_off in (-0.05, 0.65):
+                sx_st = rcx + tx * st_off + nx_in * (hd - 0.39)
+                sz_st = rcz + tz * st_off + nz_in * (hd - 0.39)
+                arch_bucket.add("Mat_OffWhite_Gypsum", make_oriented_box(sx_st - tx * 0.36, sz_st - tz * 0.36, cy + 0.12, cy + 2.05, 0.05, 0.74, yaw))
+                arch_bucket.add("Mat_Wood_Warm", make_oriented_box(sx_st - nx_in * 0.38 - tx * 0.10, sz_st - nz_in * 0.38 - tz * 0.10, cy + 0.12, cy + 1.95, 0.44, 0.04, yaw + 0.75 * n_dir))
+                furn_bucket.add("Mat_OffWhite_Gypsum", make_oriented_box(sx_st + nx_in * 0.22, sz_st + nz_in * 0.22, cy + 0.36, cy + 0.80, 0.34, 0.16, yaw))
+                furn_bucket.add("Mat_OffWhite_Gypsum", make_cylinder_y(sx_st + nx_in * 0.02, sz_st + nz_in * 0.02, cy, cy + 0.42, 0.17, segments=10))
 
-            # 2 urinals on opposite side wall in WC NAM
+            # 2 urinals on +tx side wall in WC NAM
             if is_male:
-                for us in (-0.35, 0.45):
-                    ux_u = rcx + tx * (hw - 0.26) + nx * us
-                    uz_u = rcz + tz * (hw - 0.26) + nz * us
-                    furn_bucket.add("Mat_OffWhite_Gypsum", make_oriented_box(ux_u, uz_u, cy + 0.52, cy + 1.18, 0.28, 0.34, yaw))
+                for us in (-0.42, 0.02):
+                    ux_u = rcx + tx * (hw - 0.18) + nx_in * us
+                    uz_u = rcz + tz * (hw - 0.18) + nz_in * us
+                    furn_bucket.add("Mat_OffWhite_Gypsum", make_oriented_box(ux_u, uz_u, cy + 0.52, cy + 1.18, 0.22, 0.30, yaw))
 
 
 def build_interiors(

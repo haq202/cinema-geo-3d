@@ -97,6 +97,92 @@ def _extract_mesh_triangles(doc: dict, bin_blob: bytes, node: dict) -> np.ndarra
     return np.concatenate(all_tris, axis=0) if all_tris else np.zeros((0, 3, 3), dtype=np.float32)
 
 
+def _collect_non_stair_collidable_tris(doc: dict, bin_blob: bytes) -> np.ndarray:
+    """Collects triangles for all BVH-collidable meshes matching SceneNodeParser.ts, excluding COLLIDER_Stairs."""
+    excluded_exact = {"SPAWN_POINT", "COLLIDER_Stairs", "PlayerAvatar", "ProceduralAvatar"}
+    parts: list[np.ndarray] = []
+    for node in doc.get("nodes", []):
+        if "mesh" not in node:
+            continue
+        name = node.get("name", "")
+        if (
+            name in excluded_exact
+            or name.upper().startswith("NOCOL_")
+            or name.startswith("INTERACT_")
+        ):
+            continue
+        tris = _extract_mesh_triangles(doc, bin_blob, node)
+        if len(tris) > 0:
+            parts.append(tris)
+    return np.concatenate(parts, axis=0) if parts else np.zeros((0, 3, 3), dtype=np.float32)
+
+
+def _extract_wc_plaques(doc: dict, bin_blob: bytes) -> list[tuple[str, np.ndarray]]:
+    """Extracts connected-component vertex arrays for every Mat_WC_Sign_Male / Mat_WC_Sign_Female plaque."""
+    materials = doc.get("materials", [])
+    target_mats = {
+        idx: m.get("name")
+        for idx, m in enumerate(materials)
+        if m.get("name") in ("Mat_WC_Sign_Male", "Mat_WC_Sign_Female")
+    }
+    if not target_mats:
+        return []
+
+    plaques: list[tuple[str, np.ndarray]] = []
+    meshes = doc.get("meshes", [])
+    for node in doc.get("nodes", []):
+        if "mesh" not in node:
+            continue
+        mesh = meshes[node["mesh"]]
+        tx, ty, tz = node.get("translation", [0.0, 0.0, 0.0])
+        offset = np.array([tx, ty, tz], dtype=np.float32)
+
+        for prim in mesh.get("primitives", []):
+            mat_idx = prim.get("material")
+            if mat_idx not in target_mats:
+                continue
+            mat_name = target_mats[mat_idx]
+            acc_p = doc["accessors"][prim["attributes"]["POSITION"]]
+            bv_p = doc["bufferViews"][acc_p["bufferView"]]
+            p_off = bv_p.get("byteOffset", 0) + acc_p.get("byteOffset", 0)
+            verts = np.frombuffer(
+                bin_blob[p_off : p_off + acc_p["count"] * 12], dtype=np.float32
+            ).reshape(-1, 3) + offset
+
+            acc_i = doc["accessors"][prim["indices"]]
+            bv_i = doc["bufferViews"][acc_i["bufferView"]]
+            i_off = bv_i.get("byteOffset", 0) + acc_i.get("byteOffset", 0)
+            dt = np.uint16 if acc_i["componentType"] == 5123 else np.uint32
+            idx = np.frombuffer(
+                bin_blob[i_off : i_off + acc_i["count"] * np.dtype(dt).itemsize], dtype=dt
+            ).reshape(-1, 3)
+
+            n_v = len(verts)
+            adj: list[list[int]] = [[] for _ in range(n_v)]
+            for a, b, c in idx:
+                ia, ib, ic = int(a), int(b), int(c)
+                adj[ia].extend((ib, ic))
+                adj[ib].extend((ia, ic))
+                adj[ic].extend((ia, ib))
+
+            visited = [False] * n_v
+            for start_v in range(n_v):
+                if visited[start_v] or not adj[start_v]:
+                    continue
+                comp: list[int] = []
+                stack = [start_v]
+                visited[start_v] = True
+                while stack:
+                    cur = stack.pop()
+                    comp.append(cur)
+                    for nb in adj[cur]:
+                        if not visited[nb]:
+                            visited[nb] = True
+                            stack.append(nb)
+                plaques.append((mat_name, verts[comp]))
+    return plaques
+
+
 def _raycast_tris(tris: np.ndarray, orig: list[float], direction: list[float]) -> np.ndarray:
     if len(tris) == 0:
         return np.zeros((0,), dtype=np.float64)
@@ -300,12 +386,14 @@ def verify_glb(glb_path: Path = GLB_PATH, footprint_path: Path = FOOTPRINT_PATH)
                 f"below walkable threshold {MIN_WALKABLE_STAIR_NORMAL_Y:.3f} (32 deg)"
             )
 
-        # Verify each of the 15 flights (1F->2F->3F->4F) has ramp surface, landing, and >= 2.4m headroom
+        # Verify each of the 15 flights (1F->2F->3F->4F) has ramp surface, landing, >= 2.4m headroom,
+        # and unobstructed slope-aligned forward walkability against all non-stair BVH-collidable meshes.
         slab_tris_list = [ground_tris]
         for s_node_name in ("F_Ville_3_Exterior_Structure", "F_Ville_3_Green_Roofs"):
             if s_node_name in nodes_by_name:
                 slab_tris_list.append(_extract_mesh_triangles(doc, bin_blob, nodes_by_name[s_node_name]))
         slab_tris = np.concatenate([t for t in slab_tris_list if len(t) > 0], axis=0)
+        non_stair_collidable_tris = _collect_non_stair_collidable_tris(doc, bin_blob)
 
         for st in footprint.get("stair_cores", []):
             for fl in st.get("flights", []):
@@ -327,6 +415,30 @@ def verify_glb(glb_path: Path = GLB_PATH, footprint_path: Path = FOOTPRINT_PATH)
                         errors.append(
                             f"Stair flight '{fid}' obstructed by upper slab at frac={frac} (clearance={min_clear:.2f}m < {MIN_STAIRWELL_HEADROOM_M}m)"
                         )
+
+                # Slope-aligned forward walkability raycasts from start to end across capsule body heights & lateral offsets
+                vx, vy, vz = ex - sx, ey - sy, ez - sz
+                slope_len = math.sqrt(vx * vx + vy * vy + vz * vz) or 1.0
+                ux, uy, uz = vx / slope_len, vy / slope_len, vz / slope_len
+                horiz_len = math.hypot(vx, vz) or 1.0
+                lat_x, lat_z = -vz / horiz_len, vx / horiz_len
+                flight_blocked = False
+                for lat in (-0.3, 0.0, 0.3):
+                    for h_off in (0.65, 1.25):
+                        ox = sx + lat_x * lat - ux * 0.20
+                        oy = sy + h_off - uy * 0.20
+                        oz = sz + lat_z * lat - uz * 0.20
+                        fwd_hits = _raycast_tris(non_stair_collidable_tris, [ox, oy, oz], [ux, uy, uz])
+                        blocking = [t for t in fwd_hits if 0.0 < t <= slope_len + 0.20]
+                        if blocking:
+                            errors.append(
+                                f"Stair flight '{fid}' blocked along slope (lat={lat}, h={h_off}, dist={min(blocking):.2f}m)"
+                            )
+                            flight_blocked = True
+                            break
+                    if flight_blocked:
+                        break
+
                 # Confirm landing ground exists just past flight exit
                 dx, dz = ex - sx, ez - sz
                 hl = math.hypot(dx, dz) or 1.0
@@ -335,6 +447,64 @@ def verify_glb(glb_path: Path = GLB_PATH, footprint_path: Path = FOOTPRINT_PATH)
                 land_hits = _raycast_tris(ground_tris, [lx, ey + 0.5, lz], [0.0, -1.0, 0.0])
                 if not any(abs((ey + 0.5 - t) - ey) < 0.15 for t in land_hits):
                     errors.append(f"Stair flight '{fid}' missing arrival landing slab at exit ({lx:.2f}, {ey}, {lz:.2f})")
+
+        # Verify every WC Nam/Nu room built by _build_restrooms() has unobstructed entry clearance
+        wc_plaques = _extract_wc_plaques(doc, bin_blob)
+        expected_wc_rooms = 2 * len(footprint.get("interior_program", {}).get("restrooms", []))
+        if len(wc_plaques) != expected_wc_rooms:
+            errors.append(
+                f"Expected {expected_wc_rooms} WC Nam/Nu entrances, found {len(wc_plaques)} signage plaques"
+            )
+        core_midpoints = [
+            (
+                0.5 * (float(st["flights"][0]["start"][0]) + float(st["flights"][0]["end"][0])),
+                0.5 * (float(st["flights"][0]["start"][2]) + float(st["flights"][0]["end"][2])),
+            )
+            for st in footprint.get("stair_cores", [])
+            if st.get("flights")
+        ]
+        for idx_wc, (mat_name, pts) in enumerate(wc_plaques):
+            cx = float(pts[:, 0].mean())
+            cz = float(pts[:, 2].mean())
+            cy = float(pts[:, 1].min()) - 2.45
+            xz_rel = pts[:, [0, 2]] - np.array([cx, cz])
+            cov = (xz_rel.T @ xz_rel) / max(1, len(pts))
+            eigvals, eigvecs = np.linalg.eigh(cov)
+            tx_p, tz_p = float(eigvecs[0, 1]), float(eigvecs[1, 1])
+            nx_out, nz_out = -tz_p, tx_p
+            if core_midpoints:
+                mx_c, mz_c = min(core_midpoints, key=lambda m: math.hypot(m[0] - cx, m[1] - cz))
+                if (mx_c - cx) * nx_out + (mz_c - cz) * nz_out < 0.0:
+                    nx_out, nz_out = -nx_out, -nz_out
+            door_x = cx - nx_out * 0.10
+            door_z = cz - nz_out * 0.10
+
+            # Cast entry rays from 1.45m outside (past stairwell corridor) to 0.85m inside WC room
+            wc_blocked = False
+            for u_frac in (-0.35, 0.0, 0.35):
+                for v_h in (0.40, 1.15, 1.95):
+                    ox = door_x + tx_p * (1.40 * u_frac) + nx_out * 1.45
+                    oy = cy + v_h
+                    oz = door_z + tz_p * (1.40 * u_frac) + nz_out * 1.45
+                    hits = _raycast_tris(non_stair_collidable_tris, [ox, oy, oz], [-nx_out, 0.0, -nz_out])
+                    blocking = [t for t in hits if t < 2.30]
+                    if blocking:
+                        errors.append(
+                            f"WC entrance #{idx_wc} ({mat_name}, y={cy:.2f}) obstructed at dist={min(blocking):.2f}m"
+                        )
+                        wc_blocked = True
+                        break
+                if wc_blocked:
+                    break
+            # Confirm walkable ground in corridor & inside WC entrance
+            for probe_n in (1.35, -0.65):
+                gx = door_x + nx_out * probe_n
+                gz = door_z + nz_out * probe_n
+                gh = _raycast_tris(ground_tris, [gx, cy + 0.5, gz], [0.0, -1.0, 0.0])
+                if not any(abs((cy + 0.5 - t) - cy) < 0.15 for t in gh):
+                    errors.append(
+                        f"WC entrance #{idx_wc} ({mat_name}, y={cy:.2f}) missing COLLIDER_Ground at ({gx:.2f}, {gz:.2f})"
+                    )
 
     # Verify all 72 doorways (>= 1.6m x 2.3m) are unobstructed by COLLIDER_Walls and rendered walls/furniture
     wall_tris_parts = []
